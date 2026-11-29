@@ -62,10 +62,20 @@ export interface PresetQuota {
 const MAX_QUOTA_LINES = 6
 const PRESET_FIELDS: [QuotaWindow, 'five_hour_pct' | 'seven_day_pct'][] = [['five_hour', 'five_hour_pct'], ['seven_day', 'seven_day_pct']]
 
+function softQuotaLines(defaultPct: number, presets: PresetQuota[], keptWeekly: Set<number>): QuotaLine[] {
+  const soft = new Map<number, string[]>()
+  for (const { name, usage_quota: q } of presets) {
+    const value = q?.seven_day_soft_pct
+    if (value === null || value === undefined || !keptWeekly.has(q?.seven_day_pct ?? defaultPct)) continue
+    soft.set(value, [...(soft.get(value) ?? []), name])
+  }
+  return [...soft].sort((a, b) => a[0] - b[0]).map(([value, names]) => ({ value, label: `${names.join(', ')} soft`, soft: true }))
+}
+
 /**
  * Reference lines for the chart: the orchestrator default first, then one line per distinct (window, value) of the
  * presets' sparse quotas, labelled with the window and the preset names, ordered by value. A preset value equal to the
- * default adds nothing and is left out. At most six lines; soft lines are kept first, hard lines drop before them.
+ * default adds nothing and is left out. At most six lines; hard lines outrank soft lines, and a soft line is kept only alongside its preset's hard line.
  */
 export function quotaLines(defaultPct: number, presets: PresetQuota[]): QuotaLine[] {
   const groups = new Map<string, { window: QuotaWindow; value: number; names: string[] }>()
@@ -79,16 +89,13 @@ export function quotaLines(defaultPct: number, presets: PresetQuota[]): QuotaLin
       groups.set(key, group)
     }
   }
-  const soft = new Map<number, string[]>()
-  for (const preset of presets) {
-    const value = preset.usage_quota?.seven_day_soft_pct
-    if (value !== null && value !== undefined) soft.set(value, [...(soft.get(value) ?? []), preset.name])
-  }
-  const softLines: QuotaLine[] = [...soft].sort((a, b) => a[0] - b[0]).map(([value, names]) => ({ value, label: `${names.join(', ')} soft`, soft: true }))
-  const sorted = [...groups.values()].sort((a, b) => a.value - b.value || SERIES_METRICS.indexOf(a.window) - SERIES_METRICS.indexOf(b.window))
-  const lines = sorted.map((g) => ({ value: g.value, label: `${WINDOW_NAMES[g.window]} quota: ${g.names.join(', ')}` }))
-  const keptSoft = softLines.slice(0, MAX_QUOTA_LINES - 1)
-  return [{ value: defaultPct, label: 'Default quota' }, ...lines.slice(0, MAX_QUOTA_LINES - 1 - keptSoft.length), ...keptSoft]
+  const hard = [...groups.values()]
+    .sort((a, b) => a.value - b.value || SERIES_METRICS.indexOf(a.window) - SERIES_METRICS.indexOf(b.window))
+    .slice(0, MAX_QUOTA_LINES - 1)
+  const keptWeekly = new Set([defaultPct, ...hard.filter((g) => g.window === 'seven_day').map((g) => g.value)])
+  const softLines = softQuotaLines(defaultPct, presets, keptWeekly)
+  const hardLines = hard.map((g) => ({ value: g.value, label: `${WINDOW_NAMES[g.window]} quota: ${g.names.join(', ')}` }))
+  return [{ value: defaultPct, label: 'Default quota' }, ...hardLines, ...softLines].slice(0, MAX_QUOTA_LINES)
 }
 
 /** Bar colour per session origin: six distinct hues from the theme tokens (the palette's own roles are all grey). */

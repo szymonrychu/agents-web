@@ -76,12 +76,16 @@ describe('quotaLines', () => {
     expect(many.slice(1).map((l) => l.value)).toEqual([10, 11, 12, 13, 14])
   })
 
-  test('the cap drops hard lines before a soft line', () => {
-    const presets: PresetQuota[] = Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, usage_quota: { five_hour_pct: 10 + i } }))
-    presets.push({ name: 's', usage_quota: { seven_day_soft_pct: 85 } })
+  test('under the cap hard lines outrank soft lines; a soft line needs its preset hard line', () => {
+    const presets: PresetQuota[] = Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, usage_quota: { seven_day_pct: 10 + i } }))
+    presets[0].usage_quota = { seven_day_pct: 10, seven_day_soft_pct: 5 }
+    presets[8].usage_quota = { seven_day_pct: 18, seven_day_soft_pct: 6 }
     const lines = quotaLines(100, presets)
-    expect(lines).toHaveLength(6)
-    expect(lines.some((l) => l.soft && l.value === 85)).toBe(true)
+    expect(lines.map((l) => l.value)).toEqual([100, 10, 11, 12, 13, 14])
+    expect(lines.some((l) => l.soft)).toBe(false)
+    const room = quotaLines(100, presets.slice(0, 3))
+    expect(room.map((l) => l.value)).toEqual([100, 10, 11, 12, 5])
+    expect(room[4].soft).toBe(true)
   })
 
   test('quota lines include a soft weekly line, distinguished by label and soft flag', () => {
