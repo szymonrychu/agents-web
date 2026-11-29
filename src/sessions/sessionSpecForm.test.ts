@@ -19,6 +19,25 @@ describe('start_prompt', () => {
   })
 })
 
+describe('weekly soft limit', () => {
+  test('soft limit round-trips, empty sends none, the hard value is kept', () => {
+    const none = stateFromPreset(null, 'p', { usage_quota: { seven_day_pct: 95 } } as Partial<SessionSpec>)
+    expect(none.values.quotaSevenDaySoft).toBe('')
+    expect(toPresetSpec(none.values, none.setKeys)).toEqual({ usage_quota: { seven_day_pct: 95 } })
+    const both = stateFromPreset(null, 'p', { usage_quota: { seven_day_pct: 95, seven_day_soft_pct: 80 } } as Partial<SessionSpec>)
+    expect(both.values.quotaSevenDaySoft).toBe('80')
+    expect(toPresetSpec(both.values, both.setKeys)).toEqual({ usage_quota: { seven_day_pct: 95, seven_day_soft_pct: 80 } })
+  })
+
+  test('soft limit must be below the hard limit when both are set', () => {
+    const { values } = stateFromPreset(null, 'p', {})
+    expect(validate({ ...values, quotaSevenDay: '90', quotaSevenDaySoft: '90' }, null).quotaSevenDaySoft).toMatch(/below/)
+    expect(validate({ ...values, quotaSevenDay: '90', quotaSevenDaySoft: '85' }, null)).not.toHaveProperty('quotaSevenDaySoft')
+    expect(validate({ ...values, quotaSevenDaySoft: '90' }, null)).not.toHaveProperty('quotaSevenDaySoft')
+    expect(validate({ ...values, quotaSevenDaySoft: '101' }, null).quotaSevenDaySoft).toMatch(/1 to 100/)
+  })
+})
+
 describe('volume attachments', () => {
   const attachments = [
     { volume: 'v-1', mode: 'rw', backup_restore: true, mount_path: '/data' },

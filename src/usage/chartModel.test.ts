@@ -72,6 +72,16 @@ describe('quotaLines', () => {
     expect(many.slice(1).map((l) => l.value)).toEqual([10, 11, 12, 13, 14])
   })
 
+  test('quota lines include a soft weekly line, distinguished by label and soft flag', () => {
+    const lines = quotaLines(100, [{ name: 'a', usage_quota: { seven_day_pct: 100, seven_day_soft_pct: 85 } }, { name: 'b', usage_quota: { seven_day_pct: 70 } }])
+    expect(lines).toEqual([
+      { value: 100, label: 'Default quota' },
+      { value: 70, label: 'Weekly quota: b' },
+      { value: 85, label: 'a soft', soft: true },
+    ])
+    expect(quotaLines(100, [{ name: 'a', usage_quota: { seven_day_pct: 70 } }]).some((l) => l.soft)).toBe(false)
+  })
+
   test('the same value in both windows stays two lines, and a value equal to the default adds none', () => {
     const lines = quotaLines(90, [{ name: 'a', usage_quota: { five_hour_pct: 60, seven_day_pct: 60 } }, { name: 'b', usage_quota: { five_hour_pct: 90 } }])
     expect(lines.map((l) => l.label)).toEqual(['Default quota', '5-hour quota: a', 'Weekly quota: a'])
@@ -149,7 +159,7 @@ test('origin colors cover every origin with distinct values', () => {
 })
 
 test('the preset quota fields and the chart share the window names', () => {
-  expect(QUOTA_FIELD_LABELS).toEqual({ five_hour: '5-hour quota percent', seven_day: 'Weekly quota percent' })
+  expect(QUOTA_FIELD_LABELS).toEqual({ five_hour: '5-hour quota percent', seven_day: 'Weekly hard limit %', seven_day_soft: 'Weekly soft limit %' })
   expect(WINDOW_NAMES).toEqual({ five_hour: '5-hour', seven_day: 'Weekly' })
   expect(toSeries([point('five_hour', '2026-11-01T10:00:00Z', 1)])[0].label).toBe(WINDOW_NAMES.five_hour)
 })

@@ -44,7 +44,7 @@ export function UsageChart({ series, quotas, from, to, width, height = 280 }: Us
       }))}
     >
       {quotas.map((q) => (
-        <ChartsReferenceLine key={`${q.value}-${q.label}`} y={q.value} label={q.label} labelAlign="end" lineStyle={{ strokeDasharray: DASH }} />
+        <ChartsReferenceLine key={`${q.value}-${q.label}`} y={q.value} label={q.label} labelAlign="end" lineStyle={{ strokeDasharray: DASH, ...(q.soft && { stroke: TOKENS.warning }) }} />
       ))}
     </LineChart>
   )

@@ -50,11 +50,13 @@ export function alignSeries(series: Series[]): { x: Date[]; values: (number | nu
 export interface QuotaLine {
   value: number
   label: string
+  /** A weekly soft limit line, drawn in the warning colour. */
+  soft?: boolean
 }
 
 export interface PresetQuota {
   name: string
-  usage_quota?: { five_hour_pct?: number | null; seven_day_pct?: number | null } | null
+  usage_quota?: { five_hour_pct?: number | null; seven_day_pct?: number | null; seven_day_soft_pct?: number | null } | null
 }
 
 const MAX_QUOTA_LINES = 6
@@ -77,9 +79,15 @@ export function quotaLines(defaultPct: number, presets: PresetQuota[]): QuotaLin
       groups.set(key, group)
     }
   }
+  const soft = new Map<number, string[]>()
+  for (const preset of presets) {
+    const value = preset.usage_quota?.seven_day_soft_pct
+    if (value !== null && value !== undefined) soft.set(value, [...(soft.get(value) ?? []), preset.name])
+  }
+  const softLines: QuotaLine[] = [...soft].sort((a, b) => a[0] - b[0]).map(([value, names]) => ({ value, label: `${names.join(', ')} soft`, soft: true }))
   const sorted = [...groups.values()].sort((a, b) => a.value - b.value || SERIES_METRICS.indexOf(a.window) - SERIES_METRICS.indexOf(b.window))
   const lines = sorted.map((g) => ({ value: g.value, label: `${WINDOW_NAMES[g.window]} quota: ${g.names.join(', ')}` }))
-  return [{ value: defaultPct, label: 'Default quota' }, ...lines].slice(0, MAX_QUOTA_LINES)
+  return [{ value: defaultPct, label: 'Default quota' }, ...lines, ...softLines].slice(0, MAX_QUOTA_LINES)
 }
 
 /** Bar colour per session origin: six distinct hues from the theme tokens (the palette's own roles are all grey). */
