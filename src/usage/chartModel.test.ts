@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { MarkView, PointView } from './api'
 import { QUOTA_FIELD_LABELS, WINDOW_NAMES } from './quotaLabels'
 import { MIN_BAR_FRACTION, ORIGIN_COLORS, alignSeries, quotaLines, rangeBounds, timelineBars, toSeries } from './chartModel'
+import type { PresetQuota } from './chartModel'
 
 const NOW = new Date('2026-11-01T12:00:00Z')
 const HOUR = 3_600_000
@@ -53,7 +54,7 @@ describe('alignSeries', () => {
 })
 
 describe('quotaLines', () => {
-  test('default plus distinct preset values, window named, capped at 6', () => {
+  test('default plus distinct preset values, window named', () => {
     const lines = quotaLines(100, [
       { name: 'a', usage_quota: { five_hour_pct: 80 } },
       { name: 'b', usage_quota: { five_hour_pct: 80 } },
@@ -66,10 +67,21 @@ describe('quotaLines', () => {
       { value: 80, label: '5-hour quota: a, b' },
       { value: 95, label: 'Weekly quota: c' },
     ])
+  })
+
+  test('lines are capped at 6, default first', () => {
     const many = quotaLines(100, Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, usage_quota: { five_hour_pct: 10 + i } })))
     expect(many).toHaveLength(6)
     expect(many[0].value).toBe(100)
     expect(many.slice(1).map((l) => l.value)).toEqual([10, 11, 12, 13, 14])
+  })
+
+  test('the cap drops hard lines before a soft line', () => {
+    const presets: PresetQuota[] = Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, usage_quota: { five_hour_pct: 10 + i } }))
+    presets.push({ name: 's', usage_quota: { seven_day_soft_pct: 85 } })
+    const lines = quotaLines(100, presets)
+    expect(lines).toHaveLength(6)
+    expect(lines.some((l) => l.soft && l.value === 85)).toBe(true)
   })
 
   test('quota lines include a soft weekly line, distinguished by label and soft flag', () => {
@@ -79,12 +91,19 @@ describe('quotaLines', () => {
       { value: 70, label: 'Weekly quota: b' },
       { value: 85, label: 'a soft', soft: true },
     ])
+  })
+
+  test('no soft line without a soft quota', () => {
     expect(quotaLines(100, [{ name: 'a', usage_quota: { seven_day_pct: 70 } }]).some((l) => l.soft)).toBe(false)
   })
 
-  test('the same value in both windows stays two lines, and a value equal to the default adds none', () => {
-    const lines = quotaLines(90, [{ name: 'a', usage_quota: { five_hour_pct: 60, seven_day_pct: 60 } }, { name: 'b', usage_quota: { five_hour_pct: 90 } }])
+  test('the same value in both windows stays two lines', () => {
+    const lines = quotaLines(90, [{ name: 'a', usage_quota: { five_hour_pct: 60, seven_day_pct: 60 } }])
     expect(lines.map((l) => l.label)).toEqual(['Default quota', '5-hour quota: a', 'Weekly quota: a'])
+  })
+
+  test('a value equal to the default adds no line', () => {
+    expect(quotaLines(90, [{ name: 'b', usage_quota: { five_hour_pct: 90 } }]).map((l) => l.label)).toEqual(['Default quota'])
   })
 })
 

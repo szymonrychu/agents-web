@@ -65,7 +65,7 @@ const PRESET_FIELDS: [QuotaWindow, 'five_hour_pct' | 'seven_day_pct'][] = [['fiv
 /**
  * Reference lines for the chart: the orchestrator default first, then one line per distinct (window, value) of the
  * presets' sparse quotas, labelled with the window and the preset names, ordered by value. A preset value equal to the
- * default adds nothing and is left out. At most six lines.
+ * default adds nothing and is left out. At most six lines; soft lines are kept first, hard lines drop before them.
  */
 export function quotaLines(defaultPct: number, presets: PresetQuota[]): QuotaLine[] {
   const groups = new Map<string, { window: QuotaWindow; value: number; names: string[] }>()
@@ -87,7 +87,8 @@ export function quotaLines(defaultPct: number, presets: PresetQuota[]): QuotaLin
   const softLines: QuotaLine[] = [...soft].sort((a, b) => a[0] - b[0]).map(([value, names]) => ({ value, label: `${names.join(', ')} soft`, soft: true }))
   const sorted = [...groups.values()].sort((a, b) => a.value - b.value || SERIES_METRICS.indexOf(a.window) - SERIES_METRICS.indexOf(b.window))
   const lines = sorted.map((g) => ({ value: g.value, label: `${WINDOW_NAMES[g.window]} quota: ${g.names.join(', ')}` }))
-  return [{ value: defaultPct, label: 'Default quota' }, ...lines, ...softLines].slice(0, MAX_QUOTA_LINES)
+  const keptSoft = softLines.slice(0, MAX_QUOTA_LINES - 1)
+  return [{ value: defaultPct, label: 'Default quota' }, ...lines.slice(0, MAX_QUOTA_LINES - 1 - keptSoft.length), ...keptSoft]
 }
 
 /** Bar colour per session origin: six distinct hues from the theme tokens (the palette's own roles are all grey). */
