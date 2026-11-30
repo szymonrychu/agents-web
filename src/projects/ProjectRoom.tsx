@@ -12,6 +12,7 @@ import { TOKENS } from '../theme'
 import { FormError, usePoll } from '../triggers'
 import { listProjectMessages } from './api'
 import type { ProjectPost } from './api'
+import { sessionPath } from '../sessions/paths'
 
 const ROOM_POLL_MS = 10_000
 const PAGE = 50
@@ -73,7 +74,7 @@ export function ProjectRoom({ slug, onClose }: { slug: string; onClose: () => vo
           {posts.map((p) => (
             <Box component="li" key={p.id}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Link component={RouterLink} to={`/?session=${p.sender_session_id}`}>{p.from}</Link>
+                <Link component={RouterLink} to={sessionPath(p.sender_session_id)}>{p.from}</Link>
                 {p.sender_kind === 'superleader' && <Chip size="small" color="primary" label="superleader" />}
                 <Typography variant="caption" color="text.secondary">{new Date(p.at).toLocaleString()}</Typography>
                 {p.to.map((t) => <Chip key={t} size="small" variant="outlined" label={t} />)}

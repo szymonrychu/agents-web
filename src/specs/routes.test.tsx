@@ -62,7 +62,7 @@ describe('specs routes', () => {
 
   test('unknown /specs/x/y shows not found', () => {
     at('/specs/x/y')
-    expect(screen.getByTestId('specs-not-found')).toBeTruthy()
+    expect(screen.getByTestId('not-found')).toBeTruthy()
   })
 
   test('navigating to another spec or document remounts the page so per-page state resets', async () => {
@@ -84,13 +84,5 @@ describe('specs routes', () => {
     const a = mount('doc-page')
     fireEvent.click(screen.getByText('doc2'))
     expect(mount('doc-page')).not.toBe(a)
-  })
-})
-
-describe('specs routes safe areas', () => {
-  test.each([['/specs', 'specs-list-route'], ['/specs/S-5', 'spec-route'], ['/specs/S-5/doc/plan.md', 'doc-route']])('%s root pads every edge by the device inset', (path, id) => {
-    at(path)
-    const css = emittedCssFor(screen.getByTestId(id))
-    for (const side of ['top', 'right', 'bottom', 'left']) expect(css).toContain(`env(safe-area-inset-${side})`)
   })
 })

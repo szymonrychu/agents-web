@@ -9,6 +9,7 @@ import { Link as RouterLink } from 'react-router'
 import { FormError } from '../triggers'
 import { taskPath } from '../tasks/paths'
 import { ApprovalCard } from './ApprovalCard'
+import { approvalPath } from './paths'
 import { answerApprovals, listApprovals, type Approval, type ApprovalResult } from './api'
 
 const RESULT_TEXT: Record<ApprovalResult, string> = {
@@ -98,6 +99,7 @@ export function ApprovalsPage() {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <FormControlLabel control={<Checkbox checked={selected.has(a.id)} onChange={() => toggle(a.id)} />} label={`D-${a.id}`} />
                 <Link component={RouterLink} to={taskPath(a.task_key)}>{a.task_title}</Link>
+                <Link component={RouterLink} to={approvalPath(a.id)} aria-label={`Open D-${a.id}`}>Open</Link>
               </Box>
               <ApprovalCard taskKey={a.task_key} decision={a} onChanged={() => void load()} />
             </Box>

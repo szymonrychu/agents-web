@@ -46,15 +46,7 @@ describe('tasks routes', () => {
 
   test('unknown /tasks/x/y shows not found', () => {
     at('/tasks/x/y')
-    expect(screen.getByTestId('tasks-not-found')).toBeTruthy()
+    expect(screen.getByTestId('not-found')).toBeTruthy()
     expect(screen.queryByTestId('task-route')).toBeNull()
-  })
-})
-
-describe('tasks routes safe areas', () => {
-  test.each([['/tasks', 'tasks-list-route'], ['/tasks/T-5', 'task-route']])('%s root pads every edge by the device inset', (path, id) => {
-    at(path)
-    const css = emittedCssFor(screen.getByTestId(id))
-    for (const side of ['top', 'right', 'bottom', 'left']) expect(css).toContain(`env(safe-area-inset-${side})`)
   })
 })

@@ -2,11 +2,10 @@
 import Typography from '@mui/material/Typography'
 import { Link as RouterLink } from 'react-router'
 import { STATE_TEXT, type AutostartState } from '../projects/autostartApi'
+import { sessionPath } from '../sessions/paths'
 import type { Spec } from './api'
 
 export type SpecStart = Spec['starts'][number]
-
-const sessionLink = (id: string) => `/?session=${encodeURIComponent(id)}`
 
 function holdText(reason: string | null): string {
   if (reason === 'autostart_off') return STATE_TEXT.off
@@ -16,7 +15,7 @@ function holdText(reason: string | null): string {
 
 function Line({ start }: { start: SpecStart }) {
   const link = (text: string) =>
-    start.session_id ? <RouterLink to={sessionLink(start.session_id)}>{text}</RouterLink> : text
+    start.session_id ? <RouterLink to={sessionPath(start.session_id)}>{text}</RouterLink> : text
   switch (start.status) {
     case 'handled':
       return start.mode === 'nudged' ? link('Messaged owner session') : link(`Started session ${start.slug ?? ''}`.trimEnd())
