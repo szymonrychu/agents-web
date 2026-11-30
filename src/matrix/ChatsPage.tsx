@@ -21,10 +21,9 @@ type TabName = 'rooms' | 'users' | 'rules'
 
 export interface ChatsPageProps {
   onBack: () => void
-  onOpenSession: (sessionId: string) => void
 }
 
-export function ChatsPage({ onBack, onOpenSession }: ChatsPageProps) {
+export function ChatsPage({ onBack }: ChatsPageProps) {
   const [kind, setKind] = useState(ALL)
   const [access, setAccess] = useState(ALL)
   const [tab, setTab] = useState<TabName>('rooms')
@@ -64,7 +63,6 @@ export function ChatsPage({ onBack, onOpenSession }: ChatsPageProps) {
             onKind={setKind}
             onAccess={setAccess}
             onSelect={(r) => setSelected(r.room_id)}
-            onOpenSession={onOpenSession}
           />
           {rooms && rooms.length === 0 && <Typography color="text.secondary">No rooms discovered yet.</Typography>}
         </Box>

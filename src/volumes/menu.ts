@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { settingsPath } from '../backends/paths'
 import type { MenuEntry } from '../backends/registry'
 import { VolumesPage } from './VolumesPage'
 
@@ -7,5 +7,6 @@ export const volumesMenu: MenuEntry = {
   label: 'Volumes',
   order: 46,
   backend: 'orchestrator',
-  render: (onBack) => createElement(VolumesPage, { onBack }),
+  path: settingsPath('volumes'),
+  Page: VolumesPage,
 }

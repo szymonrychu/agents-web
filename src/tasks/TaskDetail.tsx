@@ -23,6 +23,7 @@ import { MindmapLinksPanel } from './MindmapLinksPanel'
 import { TodoList } from './TodoList'
 import { useTaskStream } from './useTaskStream'
 import { sessionPath } from '../sessions/paths'
+import { useProjectPath } from '../backends/paths'
 
 const POLL_MS = 10000
 
@@ -140,6 +141,7 @@ function NotFound({ taskKey }: { taskKey: string }) {
 }
 
 export function TaskDetail({ taskKey }: { taskKey: string }) {
+  const withProject = useProjectPath()
   const { data: task, error, refresh } = usePoll(() => getTask(taskKey), POLL_MS, [taskKey])
   const [actionError, setActionError] = useState<Error | null>(null)
   const [stale, setStale] = useState(false)
@@ -195,7 +197,7 @@ export function TaskDetail({ taskKey }: { taskKey: string }) {
         {task.waiting_sessions.length === 0 && <Typography color="text.secondary">No session is waiting</Typography>}
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
           {task.waiting_sessions.map((w) => (
-            <Link key={w.session_id} component={RouterLink} to={sessionPath(w.session_id)}>{w.slug ?? w.session_id}</Link>
+            <Link key={w.session_id} component={RouterLink} to={withProject(sessionPath(w.session_id))}>{w.slug ?? w.session_id}</Link>
           ))}
         </Box>
       </Section>

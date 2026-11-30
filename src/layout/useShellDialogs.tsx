@@ -1,4 +1,7 @@
 import { useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { keepProject, settingsPath } from '../backends/paths'
+import { sessionPath } from '../sessions/paths'
 import type { SessionView } from '../api/client'
 import type { Attention } from '../attention/useAttention'
 import { DecisionsPreviewDialog } from '../attention/DecisionsPreviewDialog'
@@ -13,16 +16,14 @@ import type { SessionEntry } from '../ribbon/useSessions'
 export interface ShellDialogsDeps {
   sessions: Record<string, SessionEntry>
   attention: Attention
-  /** Opens a session's page. */
-  show: (id: string) => void
-  /** Opens a settings section by its menu entry id (null closes the open one). */
-  openView: (id: string | null) => void
-  /** Whether a settings section with this entry id exists. */
-  hasEntry: (id: string) => boolean
+  /** The Schedules page path, when the schedules backend is configured. */
+  schedulesPath?: string
 }
 
 /** The shell's modal dialogs: their open state, the handlers the top bar calls, and the dialogs to render. */
-export function useShellDialogs({ sessions, attention, show, openView, hasEntry }: ShellDialogsDeps) {
+export function useShellDialogs({ sessions, attention, schedulesPath }: ShellDialogsDeps) {
+  const navigate = useNavigate()
+  const { search } = useLocation()
   const [discarding, setDiscarding] = useState<SessionView | null>(null)
   const [restarting, setRestarting] = useState<SessionView | null>(null)
   const [initScripts, setInitScripts] = useState<SessionView | null>(null)
@@ -33,7 +34,7 @@ export function useShellDialogs({ sessions, attention, show, openView, hasEntry 
   const previewed = previewId === null ? undefined : sessions[previewId]
   // an open review is never replaced: a declined auto-open stays unseen and opens on a later poll
   const openProposal = (p?: ProposalView) => {
-    if (!p) return openView('proposals')
+    if (!p) return void navigate(keepProject(settingsPath('proposals'), search))
     if (proposal) return false
     setProposal(p)
   }
@@ -46,7 +47,6 @@ export function useShellDialogs({ sessions, attention, show, openView, hasEntry 
     onOpenDecisions: (s: SessionView) => setPreviewId(s.id),
     proposalsRefreshKey: proposalsRefresh,
   }
-  const openSchedule = hasEntry('schedules') ? () => { setProposal(null); openView('schedules') } : undefined
   const dialogs: ReactNode = (
     <>
       {proposal && (
@@ -54,8 +54,8 @@ export function useShellDialogs({ sessions, attention, show, openView, hasEntry 
           key={`${proposal.id}:${proposal.revision}`}
           proposal={proposal}
           onClose={() => setProposal(null)}
-          onOpenSchedule={openSchedule}
-          onOpenSession={(id) => { setProposal(null); show(id) }}
+          schedulesPath={schedulesPath && keepProject(schedulesPath, search)}
+          toSession={(id) => sessionPath(sessions[id]?.session.slug ?? id, search)}
           onChanged={() => setProposalsRefresh((n) => n + 1)}
         />
       )}

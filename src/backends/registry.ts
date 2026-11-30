@@ -1,19 +1,20 @@
 /**
  * Backend registry (design D3): settings-menu entries per backend id.
- * An entry is listed only when its backend is in the runtime config.
+ * An entry is listed only when its backend is in the runtime config. Its `path` is where the menu leads:
+ * a settings page lives at `/settings/<id>` (settingsPath); sessions, tasks, specs, approvals and mindmaps are top-level.
  *
  * Reserved `order` slots (lower sorts first):
  *   10 Sessions  (configuration-improvements)
  *   20 Webhooks  (agents-webhook-microservice)
  *   30 Schedules (agents-schedule-microservice)
  *   35 Chats     (agents-matrix-connector)
- *   38 Tasks     (agents-taskboard, a routed page: the entry navigates to /tasks)
- *   39 Specs     (agents-taskboard, a routed page: the entry navigates to /specs)
+ *   38 Tasks     (agents-taskboard, top-level: the entry leads to /tasks)
+ *   39 Specs     (agents-taskboard, top-level: the entry leads to /specs)
  *   40 Presets   (orchestrator, registered below)
- *   41 Mindmaps (agents-mindmap, a routed page: the entry navigates to /mindmaps)
+ *   41 Mindmaps (agents-mindmap, top-level: the entry leads to /mindmaps)
  *   42 Proposals (orchestrator, preset change proposals)
  *   43 Vault     (agents-vault, secret env entries)
- *   44 Approvals (agents-taskboard, a routed page: the entry navigates to /approvals)
+ *   44 Approvals (agents-taskboard, top-level: the entry leads to /approvals)
  *   45 Backups   (orchestrator, named, versioned S3 backups)
  *   46 Volumes   (orchestrator, project-labelled shared storage)
  *   50 Usage (agents-usage)
@@ -21,9 +22,9 @@
  *   60 Devices (agents-app-connector admin API)
  *   62 Projects (orchestrator, project buckets)
  */
-import { createElement, type ReactNode } from 'react'
-import type { RuntimeConfig } from '../config/backends'
-import { SessionsPage } from '../sessions/SessionsPage'
+import { useMemo, type ComponentType } from 'react'
+import { getConfig, type RuntimeConfig } from '../config/backends'
+import { settingsPath } from './paths'
 import { webhooksMenu } from '../webhooks/menu'
 import { schedulesMenu } from '../schedules/menu'
 import { chatsMenu } from '../matrix/menu'
@@ -46,14 +47,16 @@ export interface MenuEntry {
   label: string
   order: number
   backend: string
-  /** `openSession` selects a session and returns to its workspace. */
-  render(onBack: () => void, openSession: (sessionId: string) => void): ReactNode
+  /** Where the menu entry leads (pushed on click). */
+  path: string
+  /** The page a settings section renders at `path`; a top-level section has its own routes instead. */
+  Page?: ComponentType<{ onBack: () => void }>
 }
 
 export const BACKEND_MENUS: Record<string, MenuEntry[]> = {
   orchestrator: [
-    { id: 'sessions', label: 'Sessions', order: 10, backend: 'orchestrator', render: (onBack, openSession) => createElement(SessionsPage, { onBack, onOpen: openSession }) },
-    { id: 'presets', label: 'Presets', order: 40, backend: 'orchestrator', render: (onBack) => createElement(PresetsPage, { onBack }) },
+    { id: 'sessions', label: 'Sessions', order: 10, backend: 'orchestrator', path: '/sessions' },
+    { id: 'presets', label: 'Presets', order: 40, backend: 'orchestrator', path: settingsPath('presets'), Page: PresetsPage },
     proposalsMenu,
     backupsMenu,
     volumesMenu,
@@ -70,9 +73,6 @@ export const BACKEND_MENUS: Record<string, MenuEntry[]> = {
   mindmap: [mindmapMenu],
 }
 
-/** The path of a settings section (a menu entry id): `/settings/<id>`. */
-export const settingsPath = (id: string): string => `/settings/${encodeURIComponent(id)}`
-
 export function menuEntries(config: RuntimeConfig): MenuEntry[] {
   const entries: MenuEntry[] = []
   for (const { id } of config.backends) {
@@ -81,4 +81,10 @@ export function menuEntries(config: RuntimeConfig): MenuEntry[] {
     else entries.push(...registered)
   }
   return entries.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label))
+}
+
+/** The menu entries of the runtime config, computed once per config. */
+export function useMenuEntries(): MenuEntry[] {
+  const config = getConfig()
+  return useMemo(() => menuEntries(config), [config])
 }

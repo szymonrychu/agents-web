@@ -1,16 +1,10 @@
-import { isValidElement } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { SessionsPage } from '../sessions/SessionsPage'
-import { SchedulesPage } from '../schedules/SchedulesPage'
-import { ChatsPage } from '../matrix/ChatsPage'
-import { UsagePage } from '../usage/UsagePage'
-import { HistoryPage } from '../history/HistoryPage'
-import { VaultPage } from '../vault/VaultPage'
 import { mindmapMenu } from '../mindmap/menu'
 import type { RuntimeConfig } from '../config/backends'
+import { settingsPath } from './paths'
 import { BACKEND_MENUS, menuEntries, type MenuEntry } from './registry'
 
-const entry = (id: string, label: string, order: number, backend: string): MenuEntry => ({ id, label, order, backend, render: () => null })
+const entry = (id: string, label: string, order: number, backend: string): MenuEntry => ({ id, label, order, backend, path: settingsPath(id) })
 const config = (...ids: string[]): RuntimeConfig => ({ backends: ids.map((id) => ({ id, label: id, basePath: `/${id}` })) })
 
 afterEach(() => {
@@ -20,14 +14,19 @@ afterEach(() => {
 })
 
 describe('menuEntries', () => {
-  test('sessions entry', () => {
-    const sessions = menuEntries(config('orchestrator')).find((e) => e.id === 'sessions')
-    expect(sessions).toMatchObject({ id: 'sessions', label: 'Sessions', order: 10, backend: 'orchestrator' })
-    const onBack = vi.fn()
-    const openSession = vi.fn()
-    const page = sessions!.render(onBack, openSession)
-    expect(isValidElement(page) && page.type).toBe(SessionsPage)
-    expect(isValidElement<{ onBack: unknown; onOpen: unknown }>(page) && page.props).toEqual({ onBack, onOpen: openSession })
+  const ALL = config('orchestrator', 'taskboard', 'webhooks', 'schedules', 'matrix', 'devices', 'usage', 'history', 'vault', 'mindmap')
+  const TOP_LEVEL = ['sessions', 'tasks', 'specs', 'approvals', 'mindmaps']
+
+  test.each(TOP_LEVEL)('%s is top-level: the entry leads to its own routes, no settings page', (id) => {
+    const e = menuEntries(ALL).find((m) => m.id === id)
+    expect(e?.path).toBe(`/${id}`)
+    expect(e?.Page).toBeUndefined()
+  })
+
+  test.each(menuEntries(ALL).filter((e) => !TOP_LEVEL.includes(e.id)).map((e) => e.id))('%s is a settings section with a page at /settings/<id>', (id) => {
+    const e = menuEntries(ALL).find((m) => m.id === id)
+    expect(e?.path).toBe(`/settings/${id}`)
+    expect(e?.Page).toBeTypeOf('function')
   })
 
   test('default_orchestrator_has_sessions_at_10_and_presets_at_40', () => {
@@ -56,14 +55,9 @@ describe('menuEntries', () => {
     expect(menuEntries(config('orchestrator', 'webhooks')).map((e) => e.id)).not.toContain('schedules')
   })
 
-  test('schedules render', () => {
+  test('schedules entry', () => {
     const schedules = menuEntries(config('schedules')).find((e) => e.id === 'schedules')
     expect(schedules).toMatchObject({ label: 'Schedules', order: 30, backend: 'schedules' })
-    const onBack = vi.fn()
-    const openSession = vi.fn()
-    const page = schedules!.render(onBack, openSession)
-    expect(isValidElement(page) && page.type).toBe(SchedulesPage)
-    expect(isValidElement<{ onBack: unknown; onOpenSession: unknown }>(page) && page.props).toEqual({ onBack, onOpenSession: openSession })
   })
 
   test('lists Chats only with the matrix backend', () => {
@@ -80,11 +74,6 @@ describe('menuEntries', () => {
     expect(menuEntries(config('orchestrator', 'schedules')).map((e) => e.id)).not.toContain('chats')
     const chats = menuEntries(config('matrix')).find((e) => e.id === 'chats')
     expect(chats).toMatchObject({ label: 'Chats', order: 35, backend: 'matrix' })
-    const onBack = vi.fn()
-    const openSession = vi.fn()
-    const page = chats!.render(onBack, openSession)
-    expect(isValidElement(page) && page.type).toBe(ChatsPage)
-    expect(isValidElement<{ onBack: unknown; onOpenSession: unknown }>(page) && page.props).toEqual({ onBack, onOpenSession: openSession })
   })
 
   test('lists Usage after Presets and Backups only with the usage backend', () => {
@@ -100,10 +89,6 @@ describe('menuEntries', () => {
     expect(menuEntries(config('orchestrator')).map((e) => e.id)).not.toContain('usage')
     const usage = menuEntries(config('usage')).find((e) => e.id === 'usage')
     expect(usage).toMatchObject({ label: 'Usage', order: 50, backend: 'usage' })
-    const onBack = vi.fn()
-    const page = usage!.render(onBack, vi.fn())
-    expect(isValidElement(page) && page.type).toBe(UsagePage)
-    expect(isValidElement<{ onBack: unknown }>(page) && page.props).toEqual({ onBack })
   })
 
   test('lists History at order 55 when the history backend is configured', () => {
@@ -120,10 +105,6 @@ describe('menuEntries', () => {
     expect(menuEntries(config('orchestrator')).map((e) => e.id)).not.toContain('history')
     const history = menuEntries(config('history')).find((e) => e.id === 'history')
     expect(history).toMatchObject({ label: 'History', order: 55, backend: 'history' })
-    const onBack = vi.fn()
-    const page = history!.render(onBack, vi.fn())
-    expect(isValidElement(page) && page.type).toBe(HistoryPage)
-    expect(isValidElement<{ onBack: unknown }>(page) && page.props).toEqual({ onBack })
   })
 
   test('lists Vault at order 43 between Proposals and Backups only with the vault backend', () => {
@@ -139,10 +120,6 @@ describe('menuEntries', () => {
     expect(menuEntries(config('orchestrator')).map((e) => e.id)).not.toContain('vault')
     const vault = menuEntries(config('vault')).find((e) => e.id === 'vault')
     expect(vault).toMatchObject({ label: 'Vault', order: 43, backend: 'vault' })
-    const onBack = vi.fn()
-    const page = vault!.render(onBack, vi.fn())
-    expect(isValidElement(page) && page.type).toBe(VaultPage)
-    expect(isValidElement<{ onBack: unknown }>(page) && page.props).toEqual({ onBack })
   })
 
   test('filters_by_configured_backends', () => {
@@ -182,11 +159,6 @@ describe('mindmap menu', () => {
   test('the slot is unique across every registered entry', () => {
     const orders = Object.values(BACKEND_MENUS).flat().map((e) => e.order)
     expect(orders.filter((o) => o === mindmapMenu.order)).toHaveLength(1)
-  })
-
-  test('opens the routed page', () => {
-    const page = mindmapMenu.render(() => {}, () => {})
-    expect(isValidElement<{ to: string }>(page) && page.props.to).toBe('/mindmaps')
   })
 })
 

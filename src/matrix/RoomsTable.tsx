@@ -5,10 +5,13 @@ import Link from '@mui/material/Link'
 import MenuItem from '@mui/material/MenuItem'
 import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
+import { Link as RouterLink } from 'react-router'
 import { ProjectCell } from '../triggers'
 import type { PresetInfo } from '../triggers'
 import type { RoomView } from './api'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
+import { useProjectPath } from '../backends/paths'
+import { sessionPath } from '../sessions/paths'
 
 export const KINDS: Record<string, string> = { dm: 'DM', group: 'Group', matrix: 'Matrix', infrastructure: 'Infrastructure' }
 export const ACCESS_STATES = ['allowed', 'denied', 'default']
@@ -35,12 +38,12 @@ export interface RoomsTableProps {
   onKind: (kind: string) => void
   onAccess: (access: string) => void
   onSelect: (room: RoomView) => void
-  onOpenSession: (sessionId: string) => void
 }
 
 const roomName = (r: RoomView) => r.name ?? r.alias ?? r.room_id
 
-export function RoomsTable({ rooms, kind, access, presets, onKind, onAccess, onSelect, onOpenSession }: RoomsTableProps) {
+export function RoomsTable({ rooms, kind, access, presets, onKind, onAccess, onSelect }: RoomsTableProps) {
+  const withProject = useProjectPath()
   const columns: Column<RoomView>[] = [
     { key: 'name', label: 'Name', role: 'primary', render: roomName },
     { key: 'kind', label: 'Kind', role: 'meta', render: (r) => (r.kind ? (KINDS[r.kind] ?? r.kind) : '-') },
@@ -61,7 +64,7 @@ export function RoomsTable({ rooms, kind, access, presets, onKind, onAccess, onS
     {
       key: 'session', label: 'Session', role: 'meta',
       render: (r) => (r.session?.id ? (
-        <Link component="button" onClick={() => onOpenSession(r.session!.id!)}>{r.session.slug ?? r.session.id}</Link>
+        <Link component={RouterLink} to={withProject(sessionPath(r.session.id))}>{r.session.slug ?? r.session.id}</Link>
       ) : (r.session?.slug || '-')),
     },
     {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import Box from '@mui/material/Box'
 import { Navigate, Outlet, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router'
 import { SessionExpiredBanner } from './api/SessionExpiredBanner'
@@ -10,8 +10,9 @@ import { useShellDialogs } from './layout/useShellDialogs'
 import { NotFound } from './layout/NotFound'
 import { useSessions } from './ribbon/useSessions'
 import { lastTalkedSuperleader, orderSessions } from './ribbon/orderSessions'
-import { menuEntries } from './backends/registry'
-import { getConfig } from './config/backends'
+import { useMenuEntries } from './backends/registry'
+import { keepProject } from './backends/paths'
+import { SettingsRoute } from './backends/SettingsRoute'
 import { TOKENS } from './theme'
 import { TasksRoute } from './tasks/routes'
 import { SpecsRoute } from './specs/routes'
@@ -25,7 +26,7 @@ const MindmapsRoute = lazy(() => import('./mindmap/routes'))
 
 export const APP_NAME = 'Agent Orchestrator';
 
-/** The layout route: the top bar over every section, the section (or an open settings page) in the main area. */
+/** The layout route: the top bar over every section, the section in the main area. */
 function Shell() {
   const { state, all, sessions: alphabetical, dismiss, update } = useSessions(useProject().project)
   // The tab order is derived on every render (pins over the alphabetical list) and never stored.
@@ -36,13 +37,7 @@ function Shell() {
   const location = useLocation()
   // The URL selects the session: `/sessions/<slug or id>`, whatever project is selected; other paths select no tab.
   const current = findSession(all.sessions, useMatch('/sessions/:ref')?.params.ref)
-  // A settings page opened from the menu (or `?view=<entry id>`) covers the section until the location changes.
-  const [view, setView] = useState<{ id: string | null; at: string } | null>(null)
-  const viewId = view?.at === location.key ? view.id : new URLSearchParams(location.search).get('view')
-  const openView = (id: string | null) => setView({ id, at: location.key })
-  const config = getConfig()
-  const entries = useMemo(() => menuEntries(config), [config])
-  const openEntry = entries.find((e) => e.id === viewId)
+  const entries = useMenuEntries()
   const show = (id: string) => navigate(sessionPath(all.sessions[id]?.session.slug ?? id, location.search))
   // Dismissing the open session leaves its path in place (replace): the path would name nothing.
   const onDismiss = (id: string) => {
@@ -52,9 +47,7 @@ function Shell() {
   const { handlers, dialogs } = useShellDialogs({
     sessions: all.sessions,
     attention,
-    show,
-    openView,
-    hasEntry: (id) => entries.some((e) => e.id === id),
+    schedulesPath: entries.find((e) => e.id === 'schedules')?.path,
   })
   const outlet: SessionsOutlet = { state: all, show, dismiss: onDismiss }
   return (
@@ -67,7 +60,7 @@ function Shell() {
         onDismiss={onDismiss}
         onSessionUpdated={update}
         attention={attention.bySession}
-        settingsCategories={entries.map((e) => ({ id: e.id, label: e.label, onOpen: () => openView(e.id) }))}
+        settingsCategories={entries.map((e) => ({ id: e.id, label: e.label, onOpen: () => navigate(keepProject(e.path, location.search)) }))}
       />
       <Box component="main" aria-label={APP_NAME} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0, minHeight: 0, overflow: 'auto', p: 2, ...safeArea(['left', 'right', 'bottom'], 16) }}>
         {state.error && (
@@ -75,14 +68,14 @@ function Shell() {
             {state.error}
           </Box>
         )}
-        {openEntry ? openEntry.render(() => openView(null), show) : <Outlet context={outlet} />}
+        <Outlet context={outlet} />
       </Box>
       {dialogs}
     </Box>
   )
 }
 
-/** `/` lands on the sessions list in place (no history entry), keeping the query (`?project=`, `?view=`). */
+/** `/` lands on the sessions list in place (no history entry), keeping the query (`?project=`). */
 function RedirectToSessions() {
   const { search } = useLocation()
   return <Navigate replace to={{ pathname: sessionPath(null), search }} />
@@ -101,6 +94,7 @@ export default function App() {
           <Route path="tasks/*" element={<TasksRoute />} />
           <Route path="specs/*" element={<SpecsRoute />} />
           <Route path="approvals/*" element={<ApprovalsRoute />} />
+          <Route path="settings/:section" element={<SettingsRoute />} />
           <Route path="mindmaps/*" element={<Suspense fallback={null}><MindmapsRoute /></Suspense>} />
           <Route path="*" element={<NotFound />} />
         </Route>

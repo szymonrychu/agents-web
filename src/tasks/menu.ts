@@ -1,12 +1,10 @@
-import { createElement } from 'react'
-import { Navigate } from 'react-router'
 import type { MenuEntry } from '../backends/registry'
 
-/** Tasks is a routed page: opening the settings entry navigates to it. */
+/** Tasks is top-level: the menu entry leads to its own routes. */
 export const tasksMenu: MenuEntry = {
   id: 'tasks',
   label: 'Tasks',
   order: 38,
   backend: 'taskboard',
-  render: () => createElement(Navigate, { to: '/tasks' }),
+  path: '/tasks',
 }

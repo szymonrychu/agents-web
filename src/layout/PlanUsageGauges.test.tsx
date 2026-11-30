@@ -13,8 +13,8 @@ vi.mock('../usage/api', () => api)
 
 const win = (percent: number, o: Partial<WindowView> = {}): WindowView => ({ percent, resets_at: '2026-11-02T12:00:00Z', observed_at: '2026-11-01T11:58:00Z', stale: false, source: 'statusline', ...o })
 const view = (windows: CurrentView['windows']): CurrentView => ({ windows, last_sample: null, last_probe: null })
-const Where = () => <span data-testid="where">{useLocation().pathname}</span>
-const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><PlanUsageGauges /><Where /></ThemeProvider></MemoryRouter>)
+const Where = () => <span data-testid="where">{useLocation().pathname + useLocation().search}</span>
+const mount = (entry = '/') => render(<MemoryRouter initialEntries={[entry]}><ThemeProvider theme={theme}><PlanUsageGauges /><Where /></ThemeProvider></MemoryRouter>)
 
 beforeEach(() => {
   api.usageEnabled.mockReset().mockReturnValue(true)
@@ -45,6 +45,12 @@ test('a click opens the usage section', async () => {
   mount()
   await userEvent.click(await screen.findByRole('button', { name: '5-hour plan usage 37%' }))
   expect(screen.getByTestId('where').textContent).toBe('/settings/usage')
+})
+
+test('a click keeps the selected project', async () => {
+  mount('/sessions?project=alpha&view=junk')
+  await userEvent.click(await screen.findByRole('button', { name: 'Weekly plan usage 61%' }))
+  expect(screen.getByTestId('where').textContent).toBe('/settings/usage?project=alpha')
 })
 
 test('the 5-hour gauge is absent when that window is absent', async () => {

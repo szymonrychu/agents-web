@@ -2,7 +2,7 @@ import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
 import Tooltip from '@mui/material/Tooltip'
 import { useNavigate } from 'react-router'
-import { settingsPath } from '../backends/registry'
+import { settingsPath, useProjectPath } from '../backends/paths'
 import { utc } from '../credential/credential'
 import { ContextGauge } from '../ribbon/ContextGauge'
 import { WINDOW_NAMES } from '../usage/quotaLabels'
@@ -14,6 +14,7 @@ const SHOWN = ['five_hour', 'seven_day'] as const
 export function PlanUsageGauges() {
   const windows = useCurrentUsage()?.windows
   const navigate = useNavigate()
+  const withProject = useProjectPath()
   if (!windows) return null
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
@@ -25,7 +26,7 @@ export function PlanUsageGauges() {
         const tip = `${WINDOW_NAMES[key]}: ${pct}%, resets ${utc(w.resets_at)}${w.stale ? ' (stale)' : ''}`
         return (
           <Tooltip key={key} title={tip}>
-            <ButtonBase aria-label={name} onClick={() => navigate(settingsPath('usage'))} sx={{ borderRadius: '50%' }}>
+            <ButtonBase aria-label={name} onClick={() => navigate(withProject(settingsPath('usage')))} sx={{ borderRadius: '50%' }}>
               <ContextGauge value={w.percent} label={name} />
             </ButtonBase>
           </Tooltip>

@@ -2,12 +2,15 @@
 import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
 import { useEffect } from 'react'
+import { Link as RouterLink } from 'react-router'
 import { ChainStatusChip, RunStatusChip, usePoll } from '../triggers'
 import type { RunStatus } from '../triggers'
 import { listScheduleRuns } from './api'
 import type { RunView } from './api'
 import { DateTime } from '../common/DateTime'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
+import { useProjectPath } from '../backends/paths'
+import { sessionPath } from '../sessions/paths'
 
 const LIMIT = 20
 const POLL_MS = 10_000
@@ -17,8 +20,6 @@ export interface ScheduleRunsProps {
   timezone: string
   /** Changing it reloads the list at once (after a manual run, for example). */
   refreshKey: number
-  /** Opens the session in the orchestrator view; without it the slug is plain text. */
-  onOpenSession?: (sessionId: string) => void
   /** Opens the runs of the source schedule (found by name: the API gives no source schedule id) at the source run. */
   onOpenSourceRun?: (scheduleName: string, runId: string) => void
   /** A run of this list to scroll to once loaded. */
@@ -35,7 +36,8 @@ function Trigger({ run, onOpenSourceRun }: { run: RunView; onOpenSourceRun?: Sch
   return <Link component="button" type="button" role="link" onClick={() => onOpenSourceRun(name, from)}>{label}</Link>
 }
 
-export function ScheduleRuns({ scheduleId, timezone, refreshKey, onOpenSession, onOpenSourceRun, focusRunId }: ScheduleRunsProps) {
+export function ScheduleRuns({ scheduleId, timezone, refreshKey, onOpenSourceRun, focusRunId }: ScheduleRunsProps) {
+  const withProject = useProjectPath()
   const { data, error } = usePoll(() => listScheduleRuns(scheduleId, LIMIT), POLL_MS, [scheduleId, refreshKey])
   const loaded = data !== null && data !== undefined
   useEffect(() => {
@@ -55,8 +57,8 @@ export function ScheduleRuns({ scheduleId, timezone, refreshKey, onOpenSession, 
       label: 'Session',
       role: 'meta',
       render: (r) =>
-        r.session_id && onOpenSession ? (
-          <Link component="button" type="button" role="link" onClick={() => onOpenSession(r.session_id!)}>{r.session_slug ?? r.session_id}</Link>
+        r.session_id ? (
+          <Link component={RouterLink} to={withProject(sessionPath(r.session_id))}>{r.session_slug ?? r.session_id}</Link>
         ) : (
           (r.session_slug ?? r.session_id) || '-'
         ),

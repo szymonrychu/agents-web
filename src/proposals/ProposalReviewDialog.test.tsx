@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 import { ApiError } from '../api/client'
 import { item, manageableProposal, proposal } from './proposalFixture'
 import { ProposalReviewDialog } from './ProposalReviewDialog'
@@ -215,21 +216,23 @@ describe('ProposalReviewDialog', () => {
   })
 
   it('a schedule proposal is titled with the schedule name and links to the Schedules page', async () => {
-    const onOpenSchedule = vi.fn()
+    const onClose = vi.fn()
     api.getProposal.mockResolvedValue(proposal({ kind: 'schedule', target_name: 'nightly' }))
-    render(<ProposalReviewDialog proposal={proposal({ kind: 'schedule', target_name: 'nightly' })} onClose={vi.fn()} onOpenSchedule={onOpenSchedule} />)
+    render(<ProposalReviewDialog proposal={proposal({ kind: 'schedule', target_name: 'nightly' })} onClose={onClose} schedulesPath="/settings/schedules" />, { wrapper: MemoryRouter })
     expect(screen.getByText('schedule nightly')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Open schedules' }))
-    expect(onOpenSchedule).toHaveBeenCalledTimes(1)
+    const link = screen.getByRole('link', { name: 'Open schedules' })
+    expect(link.getAttribute('href')).toBe('/settings/schedules')
+    await userEvent.click(link)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('a preset proposal has no schedules link', () => {
     mount()
-    expect(screen.queryByRole('button', { name: 'Open schedules' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open schedules' })).toBeNull()
   })
 
   it('a session proposal from a regular leader is titled, marked, links to the session and lists the grant first', async () => {
-    const onOpenSession = vi.fn()
+    const onClose = vi.fn()
     const p = proposal({
       kind: 'session',
       target_id: 'sess-1',
@@ -244,20 +247,22 @@ describe('ProposalReviewDialog', () => {
       revision: 2,
     })
     api.getProposal.mockResolvedValue(p)
-    render(<ProposalReviewDialog proposal={p} onClose={vi.fn()} onOpenSession={onOpenSession} />)
+    render(<ProposalReviewDialog proposal={p} onClose={onClose} toSession={(id) => `/sessions/${id}`} />, { wrapper: MemoryRouter })
     expect(screen.getByText('session worker-1')).toBeTruthy()
     expect(screen.getByText('leader of its own session')).toBeTruthy()
     expect(screen.queryByText(/\(superleader\)/)).toBeNull()
     expect(screen.getAllByTestId('item-card').map((c) => c.getAttribute('data-path'))).toEqual(['session_messaging', 'model'])
     expect(within(card('session_messaging')).getByText('grant')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Open session' }))
-    expect(onOpenSession).toHaveBeenCalledWith('sess-1')
+    const link = screen.getByRole('link', { name: 'Open session' })
+    expect(link.getAttribute('href')).toBe('/sessions/sess-1')
+    await userEvent.click(link)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('a superleader proposal has no leader marker and a preset has no session link', () => {
     mount()
     expect(screen.queryByText('leader of its own session')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Open session' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull()
   })
 
   it('each item has a viewed checkbox keyed by proposal and revision', async () => {

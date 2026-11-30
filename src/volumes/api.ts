@@ -1,6 +1,7 @@
 /** Typed access to the orchestrator volumes API (/api/v1/volumes) and the volume caps of /meta. */
 import { ApiError, query, request } from '../api/client'
 import type { components } from '../api/schema'
+import { settingsPath } from '../backends/paths'
 
 type S = components['schemas']
 export type VolumeView = S['VolumeView']
@@ -37,8 +38,8 @@ const REASONS: Record<string, string> = {
 export const volumeErrorText = (e: unknown): string =>
   e instanceof ApiError && REASONS[e.code] ? REASONS[e.code] : e instanceof Error ? e.message : String(e)
 
-/** The Backups page filter for the S3 backups of a volume (backup name volume-<name>). */
-export const backupsLink = (name: string) => `/?view=backups&name=${encodeURIComponent(`volume-${name}`)}`
+/** The Backups page filtered to the S3 backups of a volume (backup name volume-<name>). */
+export const backupsLink = (name: string) => `${settingsPath('backups')}?name=${encodeURIComponent(`volume-${name}`)}`
 
 const UNITS: Record<string, number> = { '': 1, K: 1e3, M: 1e6, G: 1e9, T: 1e12, Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4 }
 /** Bytes of a Kubernetes quantity such as "10Gi" or "500M"; NaN when it does not parse. */
