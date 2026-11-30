@@ -293,7 +293,7 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Switch session, current alpha' })).toBeTruthy()
     expect(screen.queryByRole('tab')).toBeNull()
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
@@ -425,47 +425,13 @@ describe('App', () => {
     await waitFor(() => expect(within(main).getByRole('heading', { name: 'beta' })).toBeTruthy())
   })
 
-  test('create_and_discard_from_top_bar', { timeout: 15000 }, async () => {
+  test('discard_from_top_bar', async () => {
     mount('/sessions/alpha')
     await waitFor(() => expect(tabs()).toHaveLength(2))
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
-    expect(await screen.findByRole('combobox', { name: 'Preset' })).toBeTruthy()
-    expect(screen.queryByLabelText('Max attempts')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByLabelText('Slug')).toBeNull())
-    expect(api.createSession).not.toHaveBeenCalled()
-
-    const created = { ...session('c5', 'zeta'), preset_id: 'p-default', preset_name: 'Default' }
-    api.createSession.mockResolvedValue(created)
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
-    const slug = (await screen.findByLabelText('Slug')) as HTMLInputElement
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Preset' }).textContent).toBe('Default'))
-    fireEvent.change(slug, { target: { value: 'zeta' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await waitFor(() => expect(api.createSession).toHaveBeenCalledWith({ preset_id: 'p-default', project: 'default', slug: 'zeta' }))
-    emit('session_status', { session: created })
-    await waitFor(() => expect(selectedTab()?.textContent).toContain('zeta'))
-    expect(selectedTab()?.textContent).toContain('Default')
-    await waitFor(() => expect(screen.queryByLabelText('Slug')).toBeNull())
-
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
     fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Discard' }))
     expect(await screen.findByLabelText('Type the slug to confirm')).toBeTruthy()
-  })
-
-  test('a created session opens its page at once, without a not-found flash before the stream delivers it', async () => {
-    const router = mountRouter('/sessions/alpha')
-    await waitFor(() => expect(tabs()).toHaveLength(2))
-    const created = { ...session('c5', 'zeta'), preset_id: 'p-default', preset_name: 'Default' }
-    api.createSession.mockResolvedValue(created)
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
-    fireEvent.change(await screen.findByLabelText('Slug'), { target: { value: 'zeta' } })
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Preset' }).textContent).toBe('Default'))
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await waitFor(() => expect(screen.queryByLabelText('Slug')).toBeNull())
-    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'zeta' })).toBeTruthy()
-    expect(screen.queryByTestId('not-found')).toBeNull()
-    expect(where(router)).toBe('/sessions/zeta')
   })
 
   test('restart_from_top_bar_confirms_and_posts', async () => {

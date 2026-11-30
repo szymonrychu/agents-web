@@ -1,9 +1,8 @@
 /**
- * Top bar: hamburger menu, one tab per session (state mark, slug with its preset name, context gauge) and a New session button.
+ * Top bar: hamburger menu, one tab per session (state mark, slug with its preset name, context gauge) and the plan usage gauges.
  * On a phone the tabs give way to one current-session button that opens the sessions drawer, and the buttons become icons.
  */
 import { useState } from 'react'
-import AddIcon from '@mui/icons-material/Add'
 import MenuIcon from '@mui/icons-material/Menu'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import CloseIcon from '@mui/icons-material/Close'
@@ -36,6 +35,7 @@ import { ProjectSelect } from '../projects/ProjectSelect'
 import { AttentionBubble } from '../attention/AttentionBubble'
 import type { SessionAttention } from '../attention/attention'
 import { safeArea } from './safeArea'
+import { PlanUsageGauges } from './PlanUsageGauges'
 import { SessionsMenu } from './SessionsMenu'
 import type { SettingsCategory } from './SessionsMenu'
 import { useLayout } from './useLayout'
@@ -45,7 +45,6 @@ export interface TopBarProps {
   sessions: SessionEntry[]
   selectedId: string | null
   onSelect: (id: string) => void
-  onNew: () => void
   onInitScripts: (session: SessionView) => void
   onPermissions: (session: SessionView) => void
   onDiscard: (session: SessionView) => void
@@ -74,7 +73,7 @@ interface ActionsMenu {
   session: SessionView
 }
 
-export function TopBar({ sessions, selectedId, onSelect, onNew, onInitScripts, onPermissions, onRestart, onDiscard, onDismiss, onSessionUpdated, settingsCategories, onOpenProposals, proposalsRefreshKey, attention, onOpenDecisions }: TopBarProps) {
+export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermissions, onRestart, onDiscard, onDismiss, onSessionUpdated, settingsCategories, onOpenProposals, proposalsRefreshKey, attention, onOpenDecisions }: TopBarProps) {
   const { proposals, count: proposalCount } = useActiveProposals(onOpenProposals, proposalsRefreshKey)
   const waiting = proposals.filter((p) => p.status === 'open' || p.status === 'stale')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -124,9 +123,7 @@ export function TopBar({ sessions, selectedId, onSelect, onNew, onInitScripts, o
               <Badge badgeContent={proposalCount} color="warning"><ReviewsIcon fontSize="small" /></Badge>
             </IconButton>
           )}
-          <IconButton aria-label="New session" onClick={onNew}>
-            <AddIcon />
-          </IconButton>
+          <PlanUsageGauges />
         </>
       ) : (
       <>
@@ -190,7 +187,7 @@ export function TopBar({ sessions, selectedId, onSelect, onNew, onInitScripts, o
           <Badge badgeContent={proposalCount} color="warning" sx={{ pr: 1 }}>Proposals</Badge>
         </Button>
       )}
-      <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={onNew} sx={{ flexShrink: 0 }}>New session</Button>
+      <PlanUsageGauges />
       </>
       )}
       <Menu anchorEl={actions?.anchor ?? null} open={actions !== null} onClose={() => setActions(null)}>

@@ -19,7 +19,12 @@ vi.mock('../projects/api', () => projects)
 const proposals = vi.hoisted(() => ({ listProposals: vi.fn() }))
 vi.mock('../proposals/api', () => proposals)
 
+const usage = vi.hoisted(() => ({ getCurrent: vi.fn(), usageEnabled: vi.fn() }))
+vi.mock('../usage/api', () => usage)
+
 beforeEach(() => {
+  usage.usageEnabled.mockReturnValue(true)
+  usage.getCurrent.mockResolvedValue({ windows: { five_hour: { percent: 37, resets_at: '2026-11-02T12:00:00Z' }, seven_day: { percent: 61, resets_at: '2026-11-02T12:00:00Z' } } })
   setViewport(1440)
   localStorage.clear()
   projects.listProjects.mockReset()
@@ -36,7 +41,7 @@ const session = (id: string, slug: string, state: SessionView['summary']['state'
 const SESSIONS = [session('c1', 'alpha', 'working', 40), session('c2', 'bravo', 'waiting', 90)]
 
 function setup(over: Partial<Parameters<typeof TopBar>[0]> = {}) {
-  const props = { sessions: SESSIONS, selectedId: 'c2', onSelect: vi.fn(), onNew: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn(), onInitScripts: vi.fn(), onPermissions: vi.fn(), onRestart: vi.fn(), onSessionUpdated: vi.fn(), settingsCategories: [], onOpenProposals: vi.fn(), attention: new Map(), onOpenDecisions: vi.fn(), ...over }
+  const props = { sessions: SESSIONS, selectedId: 'c2', onSelect: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn(), onInitScripts: vi.fn(), onPermissions: vi.fn(), onRestart: vi.fn(), onSessionUpdated: vi.fn(), settingsCategories: [], onOpenProposals: vi.fn(), attention: new Map(), onOpenDecisions: vi.fn(), ...over }
   render(<MemoryRouter><ProjectProvider><ThemeProvider theme={theme}><TopBar {...props} /></ThemeProvider></ProjectProvider></MemoryRouter>)
   return props
 }
@@ -185,10 +190,8 @@ describe('TopBar', () => {
     expect(onDiscard).not.toHaveBeenCalled()
   })
 
-  test('new session button', () => {
-    const { onNew } = setup({ sessions: [] })
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
-    expect(onNew).toHaveBeenCalledTimes(1)
+  test('an empty drawer says there are no sessions', () => {
+    setup({ sessions: [] })
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     expect(screen.getByText('No sessions yet')).toBeTruthy()
   })
@@ -308,7 +311,8 @@ describe('TopBar on a desktop with a mouse', () => {
     setup()
     expect(screen.getByRole('tablist', { name: 'Sessions' })).toBeTruthy()
     expect(screen.getAllByRole('tab')).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'New session' }).textContent).toBe('New session')
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
+    expect(await screen.findByRole('progressbar', { name: 'Weekly plan usage 61%' })).toBeTruthy()
     expect((await screen.findByRole('button', { name: 'Proposals, 2 waiting' })).textContent).toContain('Proposals')
     expect(screen.queryByRole('button', { name: /Switch session/ })).toBeNull()
   })
@@ -336,13 +340,11 @@ describe.each([
     expect(screen.getByRole('button', { name: 'Choose session' })).toBeTruthy()
   })
 
-  test('New session and Proposals are icon buttons', async () => {
+  test('Proposals is an icon button and the plan gauges replace New session', async () => {
     proposals.listProposals.mockResolvedValue([{ id: 1, revision: 1, status: 'open' }, { id: 2, revision: 1, status: 'open' }])
-    const { onNew } = setup()
-    const add = screen.getByRole('button', { name: 'New session' })
-    expect(add.textContent).not.toContain('New session')
-    fireEvent.click(add)
-    expect(onNew).toHaveBeenCalledTimes(1)
+    setup()
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
+    expect(await screen.findByRole('progressbar', { name: '5-hour plan usage 37%' })).toBeTruthy()
     const chip = await screen.findByRole('button', { name: 'Proposals, 2 waiting' })
     expect(chip.textContent).not.toContain('Proposals')
     expect(chip.textContent).toContain('2')
