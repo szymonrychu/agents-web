@@ -3,9 +3,8 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
-import { Link as RouterLink } from 'react-router'
+import { ProjectLink } from '../backends/ProjectLink'
 import { FormError } from '../triggers'
 import { taskPath } from '../tasks/paths'
 import { ApprovalCard } from './ApprovalCard'
@@ -98,8 +97,8 @@ export function ApprovalsPage() {
             <Box key={a.id} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <FormControlLabel control={<Checkbox checked={selected.has(a.id)} onChange={() => toggle(a.id)} />} label={`D-${a.id}`} />
-                <Link component={RouterLink} to={taskPath(a.task_key)}>{a.task_title}</Link>
-                <Link component={RouterLink} to={approvalPath(a.id)} aria-label={`Open D-${a.id}`}>Open</Link>
+                <ProjectLink to={taskPath(a.task_key)}>{a.task_title}</ProjectLink>
+                <ProjectLink to={approvalPath(a.id)} aria-label={`Open D-${a.id}`}>Open</ProjectLink>
               </Box>
               <ApprovalCard taskKey={a.task_key} decision={a} onChanged={() => void load()} />
             </Box>

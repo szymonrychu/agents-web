@@ -148,6 +148,20 @@ describe.each(SECTIONS)('/settings/%s item route', (section, id, openLabel, show
   })
 })
 
+describe('closing an item', () => {
+  test('replaces its entry, so Back never reopens it', async () => {
+    const router = at('/settings/schedules?project=alpha')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show runs of Nightly' }))
+    expect(await screen.findByText('open runs s1')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide runs of Nightly' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/schedules'))
+    expect(router.state.location.search).toBe('?project=alpha')
+    await act(async () => router.navigate(-1))
+    expect(router.state.location.pathname).toBe('/settings/schedules')
+    expect(screen.queryByText('open runs s1')).toBeNull()
+  })
+})
+
 describe('item route edge cases', () => {
   test('Run now on the open schedule keeps one panel and Hide closes it', async () => {
     api.runScheduleNow.mockResolvedValue({})

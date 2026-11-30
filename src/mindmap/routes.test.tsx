@@ -9,9 +9,9 @@ vi.mock('./MindmapsPage', () => ({ MindmapsPage: () => null }))
 
 afterEach(cleanup)
 
-function mount() {
+function mount(path = '/mindmaps') {
   render(
-    <MemoryRouter initialEntries={['/mindmaps']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/mindmaps/*" element={<MindmapsRoute />} />
       </Routes>
@@ -25,4 +25,9 @@ test('the mindmaps root follows #root instead of pinning 100dvh', () => {
   expect(css).toContain('flex-grow:1')
   expect(css).toContain('min-height:0')
   expect(css).not.toContain('100dvh')
+})
+
+test('a path below a map renders not found', () => {
+  mount('/mindmaps/M-1/x')
+  expect(screen.getByTestId('not-found')).toBeTruthy()
 })

@@ -81,18 +81,6 @@ describe('panelLayout', () => {
 })
 
 describe('Workspace', () => {
-  test('without a progress slot it is the chat alone', () => {
-    render(
-      <ThemeProvider theme={theme}>
-        <Workspace sessionId="c1" chat={<Slot name="chat" />} />
-      </ThemeProvider>,
-    )
-    expect(screen.getByTestId('slot-chat')).toBeTruthy()
-    expect(localStorage.getItem('orch:layout:c1')).toBeNull()
-    expect(screen.queryAllByRole('separator')).toHaveLength(0)
-    expect(screen.queryByRole('button', { name: 'Minimize Chat' })).toBeNull()
-  })
-
   test('renders two panels with headers and one separator', () => {
     mount()
     expect(screen.getAllByRole('separator')).toHaveLength(1)

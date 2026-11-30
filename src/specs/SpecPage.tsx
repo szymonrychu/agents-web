@@ -3,13 +3,14 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Link from '@mui/material/Link'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { Link as RouterLink } from 'react-router'
 import { ApiError } from '../api/client'
+import { ProjectLink } from '../backends/ProjectLink'
+import { useProjectPath } from '../backends/paths'
 import { LabelChips } from '../labels/LabelChips'
 import { TOKENS } from '../theme'
 import { getTask, type Task } from '../tasks/api'
@@ -40,7 +41,7 @@ async function loadBundle(key: string): Promise<Bundle> {
 }
 
 const documentColumns = (specKey: string): Column<SpecDocument>[] => [
-  { key: 'path', label: 'Path', role: 'primary', render: (d) => <Link component={RouterLink} to={docPath(specKey, d.path)}>{d.path}</Link> },
+  { key: 'path', label: 'Path', role: 'primary', render: (d) => <ProjectLink to={docPath(specKey, d.path)}>{d.path}</ProjectLink> },
   { key: 'version', label: 'Version', role: 'meta', render: (d) => `v${d.version}` },
   { key: 'size', label: 'Size', role: 'meta', render: (d) => `${d.size} B` },
   { key: 'updated', label: 'Updated', role: 'meta', render: (d) => <DateTime iso={d.updated_at} /> },
@@ -56,16 +57,18 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Gone({ text }: { text: string }) {
+  const withProject = useProjectPath()
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-start' }}>
       <Typography>{text}</Typography>
-      <Button component={RouterLink} to="/specs">Back to specs</Button>
+      <Button component={RouterLink} to={withProject('/specs')}>Back to specs</Button>
     </Box>
   )
 }
 
 export function SpecPage({ specKey }: { specKey: string }) {
   const { data, error, refresh } = usePoll(() => loadBundle(specKey), POLL_MS, [specKey])
+  const withProject = useProjectPath()
   const [deleted, setDeleted] = useState(false)
   const [actionError, setActionError] = useState<Error | null>(null)
   const [stale, setStale] = useState(false)
@@ -109,7 +112,7 @@ export function SpecPage({ specKey }: { specKey: string }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <Button component={RouterLink} to="/specs">All specs</Button>
+        <Button component={RouterLink} to={withProject('/specs')}>All specs</Button>
         <Typography color="text.secondary">{spec.key}</Typography>
         <Typography component="h1" sx={{ fontSize: TOKENS.fontSizes.lg }}>{spec.title}</Typography>
         <Chip size="small" label={spec.status} />
@@ -156,7 +159,7 @@ export function SpecPage({ specKey }: { specKey: string }) {
           {tasks.length === 0 && <Typography color="text.secondary">No linked tasks</Typography>}
           {tasks.map((t) => (
             <Box key={t.key} sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Link component={RouterLink} to={taskPath(t.key)}>{t.key}</Link>
+              <ProjectLink to={taskPath(t.key)}>{t.key}</ProjectLink>
               <span>{t.title}</span>
               <Chip size="small" label={t.status.replace('_', ' ')} />
               {t.open_decisions > 0 && <Chip size="small" color="warning" label={`Blocked (${t.open_decisions})`} />}

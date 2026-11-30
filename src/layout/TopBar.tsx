@@ -20,6 +20,7 @@ import Tabs from '@mui/material/Tabs'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { Link as RouterLink } from 'react-router'
+import { useProjectPath } from '../backends/paths'
 import { ContextGauge } from '../ribbon/ContextGauge'
 import { SessionIssue } from '../ribbon/SessionIssue'
 import { SessionProgress } from '../ribbon/SessionProgress'
@@ -83,6 +84,7 @@ export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermis
   const labelled = sessions.find((e) => e.session.id === selectedId && !e.discarded)
   const openDecisions = actions ? (attention.get(actions.session.id)?.decisions ?? 0) : 0
   const phone = useLayout() === 'phone'
+  const withProject = useProjectPath()
   const current = sessions.find((e) => e.session.id === selectedId)
   const currentNeeds = current ? attention.get(current.session.id) : undefined
   const openProposals = () => (waiting.length === 1 ? onOpenProposals?.(waiting[0]) : onOpenProposals?.())
@@ -193,7 +195,7 @@ export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermis
       <Menu anchorEl={actions?.anchor ?? null} open={actions !== null} onClose={() => setActions(null)}>
         <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onInitScripts(target) }}>Init scripts</MenuItem>
         <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onPermissions(target) }}>Permissions</MenuItem>
-        <MenuItem component={RouterLink} to={`/tasks?session=${encodeURIComponent(actions?.session.id ?? '')}`} onClick={() => setActions(null)}>Tasks</MenuItem>
+        <MenuItem component={RouterLink} to={withProject(`/tasks?session=${encodeURIComponent(actions?.session.id ?? '')}`)} onClick={() => setActions(null)}>Tasks</MenuItem>
         {openDecisions > 0 && <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onOpenDecisions(target) }}>{`Decisions (${openDecisions})`}</MenuItem>}
         <MenuItem disabled={actions?.session.desired === 'deleting'} onClick={() => { const target = actions?.session; setActions(null); if (target) onRestart(target) }}>Restart</MenuItem>
         <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onDiscard(target) }}>Discard</MenuItem>

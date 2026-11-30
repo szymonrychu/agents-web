@@ -505,10 +505,11 @@ describe('section routes', () => {
     expect(screen.queryByTestId('not-found')).toBeNull()
   })
 
-  test('an unknown session renders not found when the sessions failed to load', async () => {
+  test('a session path shows the load error, not not found, when the sessions failed to load', async () => {
     api.listSessions.mockRejectedValue(new Error('boom'))
     mount('/sessions/nope')
-    expect(await screen.findByTestId('not-found')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toContain('boom')
+    expect(screen.queryByTestId('not-found')).toBeNull()
   })
 
   test('selecting sessions pushes history; Back and Forward walk them, keeping ?project=', async () => {

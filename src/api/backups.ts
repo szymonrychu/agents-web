@@ -1,4 +1,5 @@
 /** Typed access to the named, versioned backups API: names, versions, manifests, download, copy, delete and the cleanup policy. */
+import { encodePath as path } from '../common/encodePath'
 import { base, query, request } from './client'
 import type { components } from './schema'
 
@@ -13,8 +14,6 @@ export type CleanupSettingsView = components['schemas']['CleanupSettingsView']
 export type SweepPolicyIn = components['schemas']['SweepPolicyIn']
 export type SweepPolicyView = components['schemas']['SweepPolicyView']
 
-/** A name goes into the path one segment at a time: slashes stay, everything else is percent-encoded. */
-const path = (name: string) => name.split('/').map(encodeURIComponent).join('/')
 
 /** One page of backup names; `q` filters by name, `cursor` is the previous page's `next_cursor`. */
 export const listBackups = (opts: { q?: string; cursor?: string | null } = {}) =>

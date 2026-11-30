@@ -1,9 +1,8 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
-import { Link as RouterLink } from 'react-router'
+import { ProjectLink } from '../backends/ProjectLink'
 import { taskPath } from '../tasks/paths'
 import { FormError, usePoll } from '../triggers'
 import { getGate } from './api'
@@ -35,7 +34,7 @@ export function GatePanel({ specKey, onApprove }: { specKey: string; onApprove: 
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
         <Typography>Gate</Typography>
         <Chip size="small" color={data.gate === 'open' ? 'success' : data.gate === 'waiting' ? 'warning' : 'default'} label={data.gate} />
-        {data.gate_task && <Link component={RouterLink} to={taskPath(data.gate_task)}>{data.gate_task}</Link>}
+        {data.gate_task && <ProjectLink to={taskPath(data.gate_task)}>{data.gate_task}</ProjectLink>}
       </Box>
       {data.decisions.length === 0 && <Typography color="text.secondary">No gate decisions</Typography>}
       {data.decisions.map((d) => (

@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
+import { useProjectPath } from '../backends/paths'
 import { Markdown } from '../markdown/Markdown'
 import { TOKENS } from '../theme'
 import { FormError, usePoll } from '../triggers'
@@ -44,6 +45,7 @@ export function DocumentPage({ specKey, path }: { specKey: string; path: string 
   const diff = asVersion(params.get('diff'))
   const { data, error, refresh } = usePoll(() => load(specKey, path, v, diff), POLL_MS, [specKey, path, v, diff])
   const [deleted, setDeleted] = useState(false)
+  const withProject = useProjectPath()
   useSpecStream((ev) => {
     if (ev.type === 'reset') void refresh()
     else if (ev.key === specKey) {
@@ -53,7 +55,7 @@ export function DocumentPage({ specKey, path }: { specKey: string; path: string 
   })
 
   const back = (
-    <Button component={RouterLink} to={specPath(specKey)}>{`Back to ${specKey}`}</Button>
+    <Button component={RouterLink} to={withProject(specPath(specKey))}>{`Back to ${specKey}`}</Button>
   )
   if (deleted) return <Box><Typography>This spec was deleted</Typography>{back}</Box>
   if (error instanceof ApiError && error.status === 404) {

@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { NotFound } from '../layout/NotFound'
 import { RouteBox } from '../layout/RouteBox'
 import { MindmapsPage } from './MindmapsPage'
 import { mapPath } from './paths'
@@ -19,6 +20,7 @@ export function MindmapsRoute() {
     <Routes>
       <Route index element={<Page />} />
       <Route path=":mapKey" element={<Page />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

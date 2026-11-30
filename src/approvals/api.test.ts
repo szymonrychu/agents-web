@@ -40,4 +40,6 @@ test('listApprovals builds the query', async () => {
   expect(last().method).toBe('GET')
   await listApprovals()
   expect(last().url).toBe('/tb/api/v1/approvals')
+  await listApprovals({ status: 'all', limit: 200 })
+  expect(last().url).toBe('/tb/api/v1/approvals?status=all&limit=200')
 })

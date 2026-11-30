@@ -5,10 +5,10 @@ import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
-import { Link as RouterLink } from 'react-router'
 import { ApiError } from '../api/client'
 import { MermaidBlock } from '../markdown/MermaidBlock'
 import { TOKENS } from '../theme'
+import { ProjectLink } from '../backends/ProjectLink'
 import { taskPath } from '../tasks/paths'
 import { FormError, usePoll } from '../triggers'
 import { getPlan, listSteps, patchStep, reorderSteps, type Plan, type Step } from './api'
@@ -54,7 +54,7 @@ const STEP_COLUMNS: Column<Step>[] = [
     role: 'primary',
     render: (s) => (
       <>
-        <Link component={RouterLink} to={taskPath(s.key)}>{s.key}</Link> {s.title}
+        <ProjectLink to={taskPath(s.key)}>{s.key}</ProjectLink> {s.title}
         {s.todo_total > 0 && <Typography component="span" color="text.secondary"> {`(${s.todo_done}/${s.todo_total})`}</Typography>}
       </>
     ),

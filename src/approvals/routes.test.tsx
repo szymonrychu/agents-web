@@ -17,7 +17,7 @@ const ap = (id: number): Approval => ({
   task_key: 'T-1', url: 'https://x/T-1', task_title: 'Task one', project: 'p',
 })
 
-beforeEach(() => api.listApprovals.mockResolvedValue({ items: [ap(1), ap(2)] }))
+beforeEach(() => api.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'open' ? [ap(1), ap(2)] : [] })))
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -44,7 +44,23 @@ test('/approvals/<id> shows that approval, found in the approvals list', async (
   expect(await screen.findByRole('heading', { name: 'D-2' })).toBeTruthy()
   expect(screen.getByText('Q2')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Task one' }).getAttribute('href')).toBe('/tasks/T-1')
-  expect(api.listApprovals).toHaveBeenCalledWith({ status: 'all' })
+  for (const status of ['open', 'answered', 'withdrawn', 'expired']) expect(api.listApprovals).toHaveBeenCalledWith({ status, limit: 200 })
+})
+
+/** 200 open approvals (a full page) with ids from 1000 on. */
+const fullOpenPage = Array.from({ length: 200 }, (_, i) => ap(1000 + i))
+
+test('/approvals/<id> finds an approval beyond the first page of every status', async () => {
+  api.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'open' ? fullOpenPage : status === 'answered' ? [ap(7)] : [] }))
+  at('/approvals/7')
+  expect(await screen.findByText('Q7')).toBeTruthy()
+})
+
+test('/approvals/<id> missing from a full page is unknown, not not found', async () => {
+  api.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'open' ? fullOpenPage : [] }))
+  at('/approvals/7')
+  expect(await screen.findByText('D-7 is not among the approvals the taskboard lists.')).toBeTruthy()
+  expect(screen.queryByTestId('not-found')).toBeNull()
 })
 
 test.each(['/approvals/99', '/approvals/2/x'])('%s renders not found', async (path) => {

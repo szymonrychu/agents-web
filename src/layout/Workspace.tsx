@@ -1,4 +1,4 @@
-/** The workspace of one session: the progress panel (when given) and chat side by side with draggable separators. */
+/** The workspace of one session: the progress panel and chat side by side with draggable separators. */
 import CloseFullscreen from '@mui/icons-material/CloseFullscreen'
 import FilterNone from '@mui/icons-material/FilterNone'
 import Minimize from '@mui/icons-material/Minimize'
@@ -18,8 +18,8 @@ import { useLayout } from './useLayout'
 
 export interface WorkspaceProps {
   sessionId: string
-  /** Left progress panel; without it the workspace is the chat alone. */
-  progress?: ReactNode
+  /** Left progress panel. */
+  progress: ReactNode
   chat: ReactNode
 }
 
@@ -158,14 +158,6 @@ function Desktop({ layout, onLayout, slots }: { layout: PanelLayout; onLayout: (
   )
 }
 
-function ChatOnly({ sessionId, chat }: { sessionId: string; chat: ReactNode }) {
-  return (
-    <Box data-testid="workspace" data-session={sessionId} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <Box sx={{ flexGrow: 1, minHeight: 0, minWidth: 0, overflow: 'auto' }}>{chat}</Box>
-    </Box>
-  )
-}
-
 function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
   const key = layoutKey(sessionId)
   const [layout, setLayout] = useState<PanelLayout>(() => parseLayout(loadJson<unknown>(key, null)))
@@ -182,10 +174,9 @@ function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
 /**
  * The workspace of one session. Its layout is kept per session in the browser and restored when the session is shown again.
  * @param sessionId - the session whose layout is stored under `orch:layout:<sessionId>`.
- * @param progress - slot for the progress panel; omitted, the workspace shows the chat only.
+ * @param progress - slot for the progress panel.
  * @param chat - slot for the chat panel.
  */
 export function Workspace(props: WorkspaceProps) {
-  if (props.progress == null) return <ChatOnly key={props.sessionId} sessionId={props.sessionId} chat={props.chat} />
   return <SessionWorkspace key={props.sessionId} {...props} />
 }

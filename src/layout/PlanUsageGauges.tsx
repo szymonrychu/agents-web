@@ -27,7 +27,7 @@ export function PlanUsageGauges() {
         return (
           <Tooltip key={key} title={tip}>
             <ButtonBase aria-label={name} onClick={() => navigate(withProject(settingsPath('usage')))} sx={{ borderRadius: '50%' }}>
-              <ContextGauge value={w.percent} label={name} />
+              <ContextGauge value={pct} label={name} />
             </ButtonBase>
           </Tooltip>
         )

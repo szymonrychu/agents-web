@@ -8,6 +8,7 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router'
+import { useProjectPath } from '../backends/paths'
 import { LabelChips } from '../labels/LabelChips'
 import { useProject } from '../projects/ProjectContext'
 import { LabelEditor } from '../labels/LabelEditor'
@@ -34,6 +35,7 @@ function asStatus(raw: string | null): ListStatus {
 export function TasksPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const withProject = useProjectPath()
   const [creating, setCreating] = useState(false)
   const status = asStatus(params.get('status'))
   const session = params.get('session') ?? ''
@@ -71,7 +73,7 @@ export function TasksPage() {
   }
 
   const columns: Column<Task>[] = [
-    { key: 'key', label: 'Key', role: 'primary', render: (t) => <Link component={RouterLink} to={taskPath(t.key)} sx={{ whiteSpace: 'nowrap' }}>{t.key}</Link> },
+    { key: 'key', label: 'Key', role: 'primary', render: (t) => <Link component={RouterLink} to={withProject(taskPath(t.key))} sx={{ whiteSpace: 'nowrap' }}>{t.key}</Link> },
     {
       key: 'title',
       label: 'Title',
@@ -90,7 +92,7 @@ export function TasksPage() {
       key: 'assignee',
       label: 'Assignee',
       role: 'meta',
-      render: (t) => (t.assignee_session ? <Link component={RouterLink} to={`/tasks?session=${encodeURIComponent(t.assignee_session)}`}>{t.assignee_session}</Link> : '-'),
+      render: (t) => (t.assignee_session ? <Link component={RouterLink} to={withProject(`/tasks?session=${encodeURIComponent(t.assignee_session)}`)}>{t.assignee_session}</Link> : '-'),
     },
   ]
 
@@ -122,7 +124,7 @@ export function TasksPage() {
       <ResponsiveTable rows={items} columns={columns} rowKey={(t) => t.key} ariaLabel="Tasks" cardLabel={(t) => `Task ${t.key}`} />
       {!loading && items.length === 0 && !error && <Typography color="text.secondary">No tasks</Typography>}
       {next !== null && <Box><Button onClick={() => void loadMore()}>Load more</Button></Box>}
-      {creating && <CreateTaskDialog open onClose={() => setCreating(false)} onCreated={(t) => { setCreating(false); navigate(taskPath(t.key)) }} />}
+      {creating && <CreateTaskDialog open onClose={() => setCreating(false)} onCreated={(t) => { setCreating(false); navigate(withProject(taskPath(t.key))) }} />}
     </Box>
   )
 }

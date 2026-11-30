@@ -30,12 +30,12 @@ export function SessionsIndex() {
   return <SessionsPage onOpen={useOutletContext<SessionsOutlet>().show} />
 }
 
-/** `/sessions/<slug or id>`: that session's workspace; not found once the sessions are loaded and none matches. */
+/** `/sessions/<slug or id>`: that session's workspace; not found once the sessions loaded without error and none matches (the shell shows a load error). */
 export function SessionRoute() {
   const { ref } = useParams()
   const { state, dismiss } = useOutletContext<SessionsOutlet>()
   const entry = findSession(state.sessions, ref)
-  if (!entry) return state.loaded ? <NotFound /> : null
+  if (!entry) return state.loaded && !state.error ? <NotFound /> : null
   if (entry.discarded) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
