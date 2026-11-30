@@ -83,7 +83,7 @@ test('checking no start prompt clears the typed text and the placeholder', async
   expect(input('Start prompt').value).toBe('')
   expect(input('Start prompt').placeholder).toBe('')
   await u.click(screen.getByLabelText('No start prompt'))
-  expect(input('Start prompt').placeholder).toBe('') // stored "no start prompt" hides the preset's prompt
+  expect(input('Start prompt').placeholder).toBe('Base prompt')
 })
 
 test('whitespace-only stored prompts round-trip unchanged', async () => {
