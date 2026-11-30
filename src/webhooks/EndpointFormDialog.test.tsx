@@ -296,3 +296,62 @@ describe('chain targets', () => {
     expect(await screen.findByText(/chain_target_unknown: schedule s9 does not exist/)).toBeTruthy()
   })
 })
+
+describe('overrides', () => {
+  const SET = { replicas: 2, resources: { requests: { cpu: '500m' }, limits: {} } }
+
+  test('create sends the set overrides and nothing when blank', async () => {
+    api.createEndpoint.mockResolvedValue(created({ secret: 'x' }))
+    const u = userEvent.setup()
+    mount()
+    await choose(u, 'Preset', /Default preset/)
+    await u.click(button('Create'))
+    await waitFor(() => expect(api.createEndpoint).toHaveBeenCalledTimes(1))
+    expect(api.createEndpoint.mock.calls[0][0]).not.toHaveProperty('overrides')
+    cleanup()
+    mount()
+    await choose(u, 'Preset', /Default preset/)
+    await u.type(screen.getByLabelText('Replicas'), '2')
+    await u.type(screen.getByLabelText('CPU request'), '500m')
+    await u.click(button('Create'))
+    await waitFor(() => expect(api.createEndpoint).toHaveBeenCalledTimes(2))
+    expect(api.createEndpoint.mock.calls[1][0].overrides).toEqual(SET)
+  })
+
+  test('edit reloads the stored overrides, omits them when unchanged and sends null to clear', async () => {
+    api.patchEndpoint.mockResolvedValue(created())
+    const u = userEvent.setup()
+    mount({ mode: 'edit', endpoint: view({ overrides: SET }) })
+    expect(value('Replicas')).toBe('2')
+    expect(value('CPU request')).toBe('500m')
+    await u.clear(screen.getByLabelText('Suffix'))
+    await u.type(screen.getByLabelText('Suffix'), 'renamed')
+    await u.click(button('Save'))
+    await waitFor(() => expect(api.patchEndpoint).toHaveBeenCalledTimes(1))
+    expect(api.patchEndpoint.mock.calls[0][1]).toEqual({ suffix: 'renamed' })
+    cleanup()
+    mount({ mode: 'edit', endpoint: view({ overrides: SET }) })
+    await u.clear(screen.getByLabelText('Replicas'))
+    await u.clear(screen.getByLabelText('CPU request'))
+    await u.click(button('Save'))
+    await waitFor(() => expect(api.patchEndpoint).toHaveBeenCalledTimes(2))
+    expect(api.patchEndpoint.mock.calls[1][1]).toMatchObject({ overrides: null })
+  })
+
+  test('stored overrides without empty groups are not sent again after an unrelated edit', async () => {
+    api.patchEndpoint.mockResolvedValue(created())
+    const u = userEvent.setup()
+    mount({ mode: 'edit', endpoint: view({ overrides: { resources: { requests: { cpu: '1' } } } }) })
+    await u.clear(screen.getByLabelText('Suffix'))
+    await u.type(screen.getByLabelText('Suffix'), 'renamed')
+    await u.click(button('Save'))
+    await waitFor(() => expect(api.patchEndpoint).toHaveBeenCalledTimes(1))
+    expect(api.patchEndpoint.mock.calls[0][1]).toEqual({ suffix: 'renamed' })
+  })
+
+  test('clone has no editor and says the overrides are copied', () => {
+    mount({ mode: 'clone', endpoint: view({ overrides: SET }) })
+    expect(screen.queryByLabelText('Replicas')).toBeNull()
+    expect(screen.getByText(/overrides of the endpoint are copied/i)).toBeTruthy()
+  })
+})

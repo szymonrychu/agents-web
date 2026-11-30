@@ -151,7 +151,7 @@ const run = (scheduleId: string): Schedules['schemas']['RunView'] => ({
 })
 const schedule = (id: string, name: string, enabled: boolean): Schedules['schemas']['ScheduleView'] => ({
   created_at: T0, cron: '0 9 * * 1-5', enabled, id, last_run: run(id), name, next_fires: [FUTURE], preset_id: 'p1', prompt: 'Check the board',
-  then_schedule_ids: [], timezone: 'Europe/Warsaw', updated_at: T0,
+  then_schedule_ids: [], timezone: 'Europe/Warsaw', session_overrides: null, updated_at: T0,
 })
 const schedules = [schedule('sc1', 'Morning check', true), schedule('sc2', LONG, false)]
 
@@ -159,7 +159,7 @@ const schedules = [schedule('sc1', 'Morning check', true), schedule('sc2', LONG,
 
 const endpoint = (id: number, suffix: string): Webhooks['schemas']['EndpointView'] => ({
   auth_header: null, auth_mode: 'hmac', created_at: T0, credentials_rotated_at: T1, filters: { allow: [], deny: [] }, has_secret: true,
-  hmac_algorithm: 'sha256', hmac_prefix: null, hmac_timestamp_header: null, id, preset_id: 'p1', prompt_template: null, suffix,
+  hmac_algorithm: 'sha256', hmac_prefix: null, hmac_timestamp_header: null, id, overrides: null, overrides_by: null, preset_id: 'p1', prompt_template: null, suffix,
   then_schedule_ids: [], type: 'github', updated_at: T0, url: `https://example.org/webhooks/in/${suffix}`, username: null,
 })
 const endpoints = [endpoint(1, 'alpha'), endpoint(2, 'a-very-long-endpoint-suffix-without-spaces-0123456789')]
@@ -182,7 +182,7 @@ const webhookMeta: Webhooks['schemas']['Meta'] = {
 const room = (id: string, name: string, state: 'allowed' | 'denied'): Matrix['schemas']['RoomView'] => ({
   access: { reason: null, rule_id: null, state },
   agent_aliases: [], agents_may_initiate: false, agents_may_send_files: false, alias: null, anonymize_names: false, binding: null,
-  effective_preset_id: 'p1', effective_trigger: 'mention', encrypted: false, kind: 'dm', last_event_at: T1, member_count: 2, membership: 'join',
+  overrides: null, overrides_by: null, effective_preset_id: 'p1', effective_trigger: 'mention', encrypted: false, kind: 'dm', last_event_at: T1, member_count: 2, membership: 'join',
   message_request: false, name,
   pending: { allowed: true, denied_count: 0, denied_senders: [], invited: false, inviter: null, last_denied_at: null, message_request: false },
   preset_id: 'p1', queued: 0, room_id: id, session: null, trigger: null,

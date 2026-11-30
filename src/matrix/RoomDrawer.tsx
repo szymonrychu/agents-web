@@ -10,6 +10,9 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../api/client'
 import { ItemNotFound } from '../backends/useItemRoute'
+import { OverridesEditor, usePresetSpecs } from '../common/OverridesEditor'
+import { overridesOf, sameOverrides } from '../common/overrides'
+import { useOverridesField } from '../common/useOverridesField'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { safeArea } from '../layout/safeArea'
 import { FormError, PresetSelect } from '../triggers'
@@ -62,12 +65,16 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
   const [missing, setMissing] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [reload, setReload] = useState(0)
+  const overrides = useOverridesField()
+  const resetOverrides = overrides.reset
+  const presets = usePresetSpecs()
 
   useEffect(() => {
     let cancelled = false
     getRoom(roomId).then((r) => {
       if (cancelled) return
       setRoom(r)
+      resetOverrides(overridesOf(r.overrides))
       setPreset(r.preset_id ?? '')
       setTrigger(r.trigger ?? '')
       setMayInitiate(r.agents_may_initiate)
@@ -83,7 +90,7 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
       else setError(e instanceof Error ? e : new Error(String(e)))
     })
     return () => { cancelled = true }
-  }, [roomId, onMissing])
+  }, [roomId, onMissing, resetOverrides])
 
   useEffect(() => {
     let cancelled = false
@@ -104,13 +111,18 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
 
   const save = async () => {
     setError(undefined)
+    overrides.clearErrors()
+    // omitted keeps the stored overrides; an empty object clears them
+    const stored = overridesOf(room?.overrides)
+    const changed = !sameOverrides(overrides.value, stored)
     try {
-      const updated = await setRoomSettings(roomId, { preset_id: preset || null, trigger: (trigger || null) as 'all' | 'mention' | null, agents_may_initiate: mayInitiate, anonymize_names: anonymize, agent_aliases: parseAliases(aliasesText), agents_may_send_files: maySendFiles })
+      const updated = await setRoomSettings(roomId, { ...(changed && { overrides: overrides.value ?? {} }), preset_id: preset || null, trigger: (trigger || null) as 'all' | 'mention' | null, agents_may_initiate: mayInitiate, anonymize_names: anonymize, agent_aliases: parseAliases(aliasesText), agents_may_send_files: maySendFiles })
       setRoom(updated)
       setAliasesText(formatAliases(updated.agent_aliases))
+      overrides.reset(overridesOf(updated.overrides))
       onChanged()
     } catch (e) {
-      fail(e)
+      if (!overrides.handleError(e)) fail(e)
     }
   }
 
@@ -158,7 +170,7 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
           </Box>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Typography component="h3" variant="subtitle1">Settings</Typography>
-            <PresetSelect value={preset} onChange={setPreset} emptyLabel="Default preset" />
+            <PresetSelect value={preset} onChange={setPreset} emptyLabel="Default preset" onLoaded={presets.onLoaded} />
             <TextField select size="small" label="Trigger" value={trigger} onChange={(e) => setTrigger(e.target.value)} fullWidth>
               <MenuItem value="">Default</MenuItem>
               <MenuItem value="all">All messages</MenuItem>
@@ -177,7 +189,10 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
             <Typography variant="caption" color="text.secondary">Lets agents send files from their working directory to this chat. Off by default.</Typography>
             <FormControlLabel control={<Switch checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} />} label="Anonymize names" />
             <Typography variant="caption" color="text.secondary">Senders are shown to the agent as user-&lt;hash&gt; / admin-&lt;hash&gt;.</Typography>
-            <Button variant="contained" onClick={() => void save()} sx={{ alignSelf: 'flex-start' }}>Save</Button>
+            <OverridesEditor
+              value={overrides.value} presetSpec={presets.specOf(preset || room.effective_preset_id)} serverErrors={overrides.errors} onChange={overrides.onChange}
+            />
+            <Button variant="contained" disabled={!overrides.valid} onClick={() => void save()} sx={{ alignSelf: 'flex-start' }}>Save</Button>
           </Box>
           <Typography component="h3" variant="subtitle1">Members</Typography>
           <ResponsiveTable

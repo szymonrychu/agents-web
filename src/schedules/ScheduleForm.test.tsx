@@ -334,3 +334,58 @@ describe('chain targets', () => {
     expect(await screen.findByText(/chain_target_unknown: schedule x does not exist/)).toBeTruthy()
   })
 })
+
+describe('overrides', () => {
+  const SET = { model: 'sonnet', usage_quota: { five_hour_pct: 40 }, start_prompt: '' }
+
+  test('saves the set overrides, sends none when blank, and reloads them unchanged', async () => {
+    api.createSchedule.mockResolvedValue(sched({ id: 'new' }))
+    const u = userEvent.setup()
+    mount()
+    await fill(u)
+    await u.type(screen.getByLabelText('Model'), 'sonnet')
+    await u.type(screen.getByLabelText('5-hour quota percent'), '40')
+    await u.click(screen.getByLabelText('No start prompt'))
+    await u.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.createSchedule).toHaveBeenCalled())
+    expect(api.createSchedule.mock.calls[0][0].session_overrides).toEqual(SET)
+    cleanup()
+    mount(sched({ session_overrides: SET }))
+    expect((screen.getByLabelText('Model') as HTMLInputElement).value).toBe('sonnet')
+    expect((screen.getByLabelText('5-hour quota percent') as HTMLInputElement).value).toBe('40')
+    expect((screen.getByLabelText('No start prompt') as HTMLInputElement).checked).toBe(true)
+    api.updateSchedule.mockResolvedValue(sched())
+    await u.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.updateSchedule).toHaveBeenCalled())
+    expect(api.updateSchedule.mock.calls[0][1].session_overrides).toEqual(SET)
+  })
+
+  test('the preset list is fetched once for the select and the placeholders', async () => {
+    mount()
+    await waitFor(() => expect(client.listPresets).toHaveBeenCalled())
+    expect(client.listPresets).toHaveBeenCalledTimes(1)
+  })
+
+  test('blank fields send no session_overrides and the preset value is the placeholder', async () => {
+    client.listPresets.mockResolvedValue([{ id: 'p2', name: 'Other preset', is_default: false, spec: { model: 'opus', usage_quota: { five_hour_pct: 80 } } }])
+    api.updateSchedule.mockResolvedValue(sched())
+    const u = userEvent.setup()
+    mount(sched())
+    await waitFor(() => expect((screen.getByLabelText('Model') as HTMLInputElement).placeholder).toBe('opus'))
+    expect((screen.getByLabelText('5-hour quota percent') as HTMLInputElement).placeholder).toBe('80')
+    await u.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.updateSchedule).toHaveBeenCalled())
+    expect(api.updateSchedule.mock.calls[0][1]).not.toHaveProperty('session_overrides')
+  })
+
+  test('a refused override shows on its field and the form stays open', async () => {
+    api.createSchedule.mockRejectedValue(new ApiError(403, 'override_not_tighter', 'looser than the preset', { fields: ['usage_quota'] }))
+    const u = userEvent.setup()
+    mount()
+    await fill(u)
+    await u.type(screen.getByLabelText('5-hour quota percent'), '99')
+    await u.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/override_not_tighter: looser than the preset/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})

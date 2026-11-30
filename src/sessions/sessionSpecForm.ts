@@ -350,7 +350,7 @@ const inactivityError = (text: string, what: string): string | undefined => {
   return n === 0 || (n >= 60 && n <= MAX_INACTIVITY) ? undefined : `${what}: 0 or 60 to ${MAX_INACTIVITY}`
 }
 
-const intIn = (text: string, min: number, max: number, what: string): string | undefined => {
+export const intIn = (text: string, min: number, max: number, what: string): string | undefined => {
   if (!/^\d+$/.test(text.trim())) return `${what} must be a whole number`
   const n = Number(text)
   return n < min || n > max ? `${what} must be ${min} to ${max}` : undefined
@@ -483,7 +483,7 @@ const nonNegative = (text: string, what: string): string | undefined =>
 
 const csv = (text: string): string[] => text.split(',').map((s) => s.trim()).filter(Boolean)
 
-function pairs(cpu: string, memory: string): Record<string, string> {
+export function pairs(cpu: string, memory: string): Record<string, string> {
   const out: Record<string, string> = {}
   if (cpu.trim()) out.cpu = cpu.trim()
   if (memory.trim()) out.memory = memory.trim()

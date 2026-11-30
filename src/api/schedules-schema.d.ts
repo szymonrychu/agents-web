@@ -203,6 +203,23 @@ export interface components {
              */
             variables: string[];
         };
+        /** ResourcesOverride */
+        ResourcesOverride: {
+            /**
+             * Limits
+             * @default {}
+             */
+            limits: {
+                [key: string]: string;
+            };
+            /**
+             * Requests
+             * @default {}
+             */
+            requests: {
+                [key: string]: string;
+            };
+        };
         /** RunView */
         RunView: {
             /** Chain Depth */
@@ -283,6 +300,7 @@ export interface components {
             preset_id: string;
             /** Prompt */
             prompt: string;
+            session_overrides?: components["schemas"]["SessionOverrides"] | null;
             /** Then Schedule Ids */
             then_schedule_ids?: string[];
             /** Timezone */
@@ -316,6 +334,7 @@ export interface components {
             preset_id: string;
             /** Prompt */
             prompt: string;
+            session_overrides: components["schemas"]["SessionOverrides"] | null;
             /** Then Schedule Ids */
             then_schedule_ids: string[];
             /** Timezone */
@@ -325,6 +344,37 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * SessionOverrides
+         * @description Per-schedule overrides of the preset's session (the entrypoint overrides of S-128): exactly
+         *     the orchestrator's whitelist; any other key is refused, never dropped. The orchestrator judges
+         *     the values against the preset (`check_overrides`).
+         */
+        SessionOverrides: {
+            /** Effort */
+            effort?: string | null;
+            /** Max Replicas */
+            max_replicas?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Replicas */
+            replicas?: number | null;
+            resources?: components["schemas"]["ResourcesOverride"] | null;
+            /** Start Prompt */
+            start_prompt?: string | null;
+            /** Start Prompt Append */
+            start_prompt_append?: string | null;
+            usage_quota?: components["schemas"]["UsageQuotaOverride"] | null;
+        };
+        /** UsageQuotaOverride */
+        UsageQuotaOverride: {
+            /** Five Hour Pct */
+            five_hour_pct?: number | null;
+            /** Seven Day Pct */
+            seven_day_pct?: number | null;
+            /** Seven Day Soft Pct */
+            seven_day_soft_pct?: number | null;
         };
     };
     responses: never;
