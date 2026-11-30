@@ -54,7 +54,13 @@ export function parkedText(session: SessionView): string | null {
   return reason
 }
 
-/** The pending close of a session as text: `closing for inactivity when idle, not before 14:05Z`, `lifetime reached, closing when idle` or `closing when idle: reason`. */
+/** The text of a weekly hard usage close, with the armed deadline when there is one; shared by the ribbon and the chat banner. */
+export function usageCloseText(deadlineAt: string | null | undefined): string {
+  const at = utcClock(deadlineAt)
+  return `Weekly hard usage limit reached: this session hands off and stops${at === null ? '' : `, not before ${at}`}`
+}
+
+/** The pending close of a session as text: `closing for inactivity when idle, not before 14:05Z`, `lifetime reached, closing when idle`, the usage hard-limit stop text or `closing when idle: reason`. */
 function closingText(session: SessionView): string {
   const at = utcClock(session.close_deadline_at)
   if (session.close_kind === 'inactivity') {
@@ -63,6 +69,7 @@ function closingText(session: SessionView): string {
   if (session.close_kind === 'autoclose') {
     return at === null ? 'lifetime reached, closing when idle' : `lifetime reached, closing when idle, not before ${at}`
   }
+  if (session.close_kind === 'usage') return usageCloseText(session.close_deadline_at)
   return session.close_reason ? `closing when idle: ${session.close_reason}` : 'closing when idle'
 }
 

@@ -119,3 +119,46 @@ describe('ClosingBanner', () => {
     expect(screen.getByRole('alert').textContent).toContain('<b>x</b>')
   })
 })
+
+describe('ClosingBanner usage close', () => {
+  test('usage close shows the hard-limit stop text and no Keep session', () => {
+    mount(session({ close_kind: 'usage', close_deadline_at: null, close_reason: 'usage_hard' }))
+    expect(screen.getByRole('alert').textContent).toContain('Weekly hard usage limit reached: this session hands off and stops')
+    expect(screen.queryByRole('button', { name: /keep session/i })).toBeNull()
+  })
+
+  test.each([
+    [null, 'Weekly hard usage limit reached: this session hands off and stops'],
+    ['2026-11-02T14:05:00Z', 'Weekly hard usage limit reached: this session hands off and stops, not before 14:05Z'],
+  ])('usage close deadline %s', (deadline, text) => {
+    mount(session({ close_kind: 'usage', close_deadline_at: deadline, close_reason: 'usage_hard' }))
+    expect(screen.getByRole('alert').textContent).toBe(text)
+    expect(screen.getByRole('alert').className).toContain('MuiAlert-colorWarning')
+  })
+
+  test('a Keep session error is hidden once the close became a usage close', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(500, { error: { message: 'boom' } })))
+    const view = mount(session())
+    await act(async () => fireEvent.click(keep()))
+    expect(screen.getByText('boom')).toBeTruthy()
+    view.rerender(
+      <ThemeProvider theme={theme}>
+        <ClosingBanner session={session({ close_kind: 'usage' })} />
+      </ThemeProvider>,
+    )
+    expect(screen.queryByText('boom')).toBeNull()
+  })
+
+  test('usage_hard_limit refusal shows the hard-limit stop text', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'usage_hard_limit', message: 'raw' } })))
+    mount(session())
+    await act(async () => fireEvent.click(keep()))
+    expect(screen.getByText('Weekly hard usage limit reached: this session hands off and stops')).toBeTruthy()
+    expect(screen.queryByText('raw')).toBeNull()
+  })
+
+  test.each(['self', 'inactivity', 'autoclose'] as const)('%s close keeps the Keep session button', (kind) => {
+    mount(session({ close_kind: kind }))
+    expect(keep()).toBeTruthy()
+  })
+})

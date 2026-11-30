@@ -155,6 +155,13 @@ describe('inactivity issues', () => {
     expect(sessionIssue(session({ ...base, close_deadline_at: '2026-11-02T14:05:00Z' }), [])).toEqual({ kind: 'closing', text: 'lifetime reached, closing when idle, not before 14:05Z' })
     expect(sessionIssue(session({ ...base, close_deadline_at: null }), [])).toEqual({ kind: 'closing', text: 'lifetime reached, closing when idle' })
   })
+  test('usage close issue text', () => {
+    expect(sessionIssue(session({ close_requested_at: '2026-11-02T10:00:00Z', close_kind: 'usage', close_reason: 'usage_hard' }), [])).toEqual({ kind: 'closing', text: 'Weekly hard usage limit reached: this session hands off and stops' })
+  })
+
+  test('usage close issue text with an armed deadline', () => {
+    expect(sessionIssue(session({ close_requested_at: '2026-11-02T10:00:00Z', close_kind: 'usage', close_deadline_at: '2026-11-02T14:05:00Z' }), [])).toEqual({ kind: 'closing', text: 'Weekly hard usage limit reached: this session hands off and stops, not before 14:05Z' })
+  })
   test('self-close issue text is unchanged', () => {
     expect(sessionIssue(session({ close_requested_at: '2026-11-02T10:00:00Z', close_kind: 'self', close_reason: 'done' }), [])).toEqual({ kind: 'closing', text: 'closing when idle: done' })
   })
