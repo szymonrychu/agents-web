@@ -13,6 +13,7 @@ import type { components as Vault } from '../src/api/vault-schema'
 import type { components as Webhooks } from '../src/api/webhooks-schema'
 import type { DeviceView } from '../src/devices/api'
 import type { ProjectSummary } from '../src/projects/api'
+import type { Approval } from '../src/approvals/api'
 import type { Task } from '../src/tasks/api'
 
 type O = Orchestrator['schemas']
@@ -216,7 +217,14 @@ const entry = (id: string, name: string, secret: boolean): Vault['schemas']['Ent
   envs: [secret ? { env: 'EXAMPLE_TOKEN', protected: true, updated_at: T0, value: null } : { env: 'EXAMPLE_URL', protected: false, updated_at: T0, value: 'https://example.org' }],
   labels: ['project:default'], name, pinned_sessions_count: 0, updated_at: T0, version: 1,
 })
+const entryDetail = (e: Vault['schemas']['EntryView']): Vault['schemas']['EntryDetail'] => ({
+  attachments: [], attachments_count: 0, behind_count: 0, created_at: e.created_at, description: e.description, envs: e.envs, id: e.id,
+  labels: e.labels, mismatched_attachments: [], name: e.name, pinned_sessions_count: 0, updated_at: e.updated_at, version: e.version, versions: [],
+})
 const entries = [entry('e1', 'example-token', true), entry('e2', 'a-very-long-entry-name-without-spaces-0123456789', false)]
+
+const entryPath = (tail: string) => new RegExp(`^${BASES.vault}/entries/[^/]+${tail}$`)
+const entryIdOf = (url: URL) => url.pathname.split('/')[4] ?? ''
 
 // ----------------------------------------------------------------------- usage
 
@@ -257,6 +265,19 @@ const specQueue: Taskboard['schemas']['SpecQueue'] = {
   ],
 }
 
+const approval = (id: number, question: string): Approval => ({
+  id, asking_session: 's1', asking_slug: 'alpha-session', question, context: '', options: [{ label: 'Go' }, { label: 'No-go' }],
+  status: 'open', kind: 'approval', subject: null, expires_at: FUTURE, answered_via: null, answer_ref: null, answer: null, note: null,
+  created_at: T0, answered_at: null, task_key: 'T-1', url: `https://example.org/tasks/T-1`, task_title: 'Fix the phone layout', project: 'default',
+})
+const approvals = [approval(1, 'Ship the phone layout?'), approval(2, 'Ship the very long approval question without spaces 0123456789?')]
+
+const specDetail = (s: Taskboard['schemas']['SpecSummary']): Taskboard['schemas']['SpecDetail'] => ({
+  assignee_session: null, assignee_slug: null, created_at: s.created_at, created_by: null, documents: [], key: s.key, labels: s.labels,
+  name: s.name, open_comments: 0, preset_id: null, project: s.project, starts: [], status: s.status, tasks: [], title: s.title,
+  updated_at: s.updated_at, url: s.url, version: s.version,
+})
+
 // ---------------------------------------------------------------------- routes
 
 const get = (path: string | RegExp, body: Fixture['body']): Fixture => ({ method: 'GET', path, body })
@@ -266,6 +287,7 @@ const idOf = (url: URL) => url.pathname.split('/')[4] ?? ''
 
 export const routes: Fixture[] = [
   get(`${O_}/sessions`, sessions),
+  get(new RegExp(`^${O_}/sessions/[^/]+$`), (url) => sessions.find((x) => x.id === idOf(url)) ?? sessions[0]),
   get(sessionPath('agents'), (url) => [agent(idOf(url))]),
   get(sessionPath('events'), noEvents),
   get(sessionPath('messages'), []),
@@ -292,6 +314,9 @@ export const routes: Fixture[] = [
   get(`${BASES.devices}/devices`, devices),
 
   get(`${BASES.vault}/entries`, entries),
+  get(entryPath(''), (url) => entryDetail(entries.find((e) => e.id === entryIdOf(url)) ?? entries[0]!)),
+  get(entryPath('/pins'), []),
+  get(`${BASES.vault}/events`, []),
 
   get(`${BASES.usage}/current`, usageCurrent),
   get(`${BASES.usage}/history`, usageHistory),
@@ -301,6 +326,9 @@ export const routes: Fixture[] = [
   get(`${BASES.taskboard}/tasks`, (url) =>
     url.searchParams.get('waiting') === 'true' ? { items: [], next_cursor: null } : { items: tasks, next_cursor: null }),
   get(`${BASES.taskboard}/specs`, { items: specs, next_cursor: null }),
+  // Only the known keys answer: any other key falls through to the mock's 404, the unknown-spec case.
+  get(/^\/taskboard\/api\/v1\/specs\/S-[12]$/, (url) => specDetail(specs.find((x) => x.key === url.pathname.split('/')[5]) ?? specs[0]!)),
+  get(`${BASES.taskboard}/approvals`, { items: approvals }),
   get(`${BASES.taskboard}/specs/queue`, specQueue),
   get(`${BASES.taskboard}/projects/summary`, projectSummary),
 ]
