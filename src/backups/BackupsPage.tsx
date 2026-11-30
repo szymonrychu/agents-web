@@ -38,7 +38,9 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
   const { itemId: openName, open, close } = useItemRoute('backups')
   const [filter, setFilter] = useState('')
   const query = openName ?? filter
-  const [items, setItems] = useState<BackupNameView[] | null>(null)
+  // the rows come with the query they answer, so an open name is judged only against its own result
+  const [result, setResult] = useState<{ query: string; items: BackupNameView[] } | null>(null)
+  const items = result?.items ?? null
   const [cursor, setCursor] = useState<string | null>(null)
   const [notConfigured, setNotConfigured] = useState(false)
   const [error, setError] = useState<FormErrorValue>(null)
@@ -58,7 +60,7 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
     listBackups({ q: query || undefined }).then(
       (page) => {
         if (cancelled) return
-        setItems(page.items)
+        setResult({ query, items: page.items })
         setCursor(page.next_cursor)
       },
       (e: unknown) => !cancelled && fail(e),
@@ -72,7 +74,7 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
     setError(null)
     try {
       const page = await listBackups({ q: query || undefined, cursor })
-      setItems((prev) => [...(prev ?? []), ...page.items])
+      setResult((prev) => ({ query, items: [...(prev?.items ?? []), ...page.items] }))
       setCursor(page.next_cursor)
     } catch (e) {
       fail(e)
@@ -125,7 +127,7 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
     { key: 'referenced', label: 'Referenced by', role: 'meta', render: (b) => b.referenced_by.join(', ') || '-' },
   ]
 
-  if (openName && items && !items.some((b) => b.name === openName)) return <ItemNotFound onClose={close} />
+  if (openName && result?.query === openName && !result.items.some((b) => b.name === openName)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Backups" onBack={onBack}>

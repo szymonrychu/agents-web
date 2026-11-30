@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ApiError } from '../api/client'
+import { ProjectProvider } from '../projects/ProjectContext'
 import { loadConfig, resetConfig } from '../config/backends'
 import { setViewport } from '../test/viewport'
 import { SettingsRoute } from './SettingsRoute'
@@ -14,11 +16,12 @@ const api = vi.hoisted(() => ({
   getProposal: vi.fn(),
   listSchedules: vi.fn(),
   listBackups: vi.fn(),
+  runScheduleNow: vi.fn(),
 }))
 vi.mock('../api/client', async (orig) => ({ ...(await orig<typeof import('../api/client')>()), listPresets: api.listPresets }))
 vi.mock('../vault/api', async (orig) => ({ ...(await orig<typeof import('../vault/api')>()), listEntries: api.listEntries }))
 vi.mock('../proposals/api', async (orig) => ({ ...(await orig<typeof import('../proposals/api')>()), listProposals: api.listProposals, getProposal: api.getProposal }))
-vi.mock('../schedules/api', async (orig) => ({ ...(await orig<typeof import('../schedules/api')>()), listSchedules: api.listSchedules }))
+vi.mock('../schedules/api', async (orig) => ({ ...(await orig<typeof import('../schedules/api')>()), listSchedules: api.listSchedules, runScheduleNow: api.runScheduleNow }))
 vi.mock('../api/backups', async (orig) => ({ ...(await orig<typeof import('../api/backups')>()), listBackups: api.listBackups }))
 vi.mock('../projects/api', () => ({ listProjects: vi.fn().mockResolvedValue([]) }))
 // The open item's own panel is a stub naming it; those components have their own tests.
@@ -29,7 +32,7 @@ vi.mock('../schedules/ScheduleRuns', () => ({ ScheduleRuns: (p: { scheduleId: st
 vi.mock('../backups/VersionsPanel', () => ({ VersionsPanel: (p: { name: string }) => <p>{`open versions ${p.name}`}</p> }))
 vi.mock('../backups/CleanupSettingsCard', () => ({ CleanupSettingsCard: () => null }))
 
-const preset = { id: 'p1', name: 'Alpha', project: 'default', labels: [], spec: {}, is_default: false }
+const preset = { id: 'p1', name: 'Alpha', project: 'alpha', labels: [], spec: {}, is_default: false }
 const entry = { id: 'e1', name: 'Token', description: '', labels: [], envs: [], version: 1 }
 const proposal = { id: 7, kind: 'preset', target_name: 'Alpha', proposer_slug: 'x', status: 'open', revision: 1, created_at: TS }
 const schedule = { id: 's1', name: 'Nightly', cron: '0 1 * * *', timezone: 'UTC', preset_id: 'p1', prompt: '', enabled: true, next_fires: [], last_run: null }
@@ -45,7 +48,7 @@ const SECTIONS = [
 ] as const
 
 function at(path: string) {
-  const router = createMemoryRouter([{ path: '/settings/:section/*', element: <SettingsRoute /> }], { initialEntries: [path] })
+  const router = createMemoryRouter([{ path: '/settings/:section/*', element: <ProjectProvider><SettingsRoute /></ProjectProvider> }], { initialEntries: [path] })
   render(<RouterProvider router={router} />)
   return router
 }
@@ -61,7 +64,7 @@ beforeEach(() => {
   api.listEntries.mockResolvedValue([entry])
   api.listProposals.mockResolvedValue([proposal])
   api.getProposal.mockImplementation(async (id: number) => {
-    if (id !== 7) throw new Error('not found')
+    if (id !== 7) throw new ApiError(404, 'proposal_not_found', 'not found')
     return proposal
   })
   api.listSchedules.mockResolvedValue([schedule])
@@ -88,5 +91,53 @@ describe.each(SECTIONS)('/settings/%s item route', (section, id, openLabel, show
     await act(async () => router.navigate(-1))
     expect(router.state.location.pathname).toBe(`/settings/${section}`)
     await waitFor(() => expect(screen.queryByText(shows)).toBeNull())
+  })
+})
+
+describe('item route edge cases', () => {
+  test('Run now on the open schedule keeps one panel and Hide closes it', async () => {
+    api.runScheduleNow.mockResolvedValue({})
+    const router = at('/settings/schedules/s1')
+    expect(await screen.findByText('open runs s1')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Run Nightly now' }))
+    await waitFor(() => expect(api.runScheduleNow).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide runs of Nightly' }))
+    await waitFor(() => expect(screen.queryByText('open runs s1')).toBeNull())
+    expect(router.state.location.pathname).toBe('/settings/schedules')
+  })
+
+  test('Run now opens that schedule by path', async () => {
+    api.runScheduleNow.mockResolvedValue({})
+    const router = at('/settings/schedules')
+    fireEvent.click(await screen.findByRole('button', { name: 'Run Nightly now' }))
+    expect(await screen.findByText('open runs s1')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/settings/schedules/s1')
+  })
+
+  test('a schedule outside the selected project is not found', async () => {
+    api.listPresets.mockResolvedValue([{ ...preset, project: 'other' }])
+    at('/settings/schedules/s1?project=alpha')
+    expect(await screen.findByTestId('not-found')).toBeTruthy()
+  })
+
+  test('Back from one backup to another never flashes not found', async () => {
+    api.listBackups.mockImplementation(async ({ q }: { q?: string }) =>
+      q === 'cache-b' ? new Promise(() => {}) : { items: [{ ...backup, name: q ?? 'cache-a' }], next_cursor: null })
+    const router = at('/settings/backups/cache-a')
+    expect(await screen.findByText('open versions cache-a')).toBeTruthy()
+    await act(async () => router.navigate('/settings/backups/cache-b'))
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
+  test('a failed proposal fetch that is not a 404 is not "not found"', async () => {
+    api.getProposal.mockRejectedValue(new Error('boom'))
+    at('/settings/proposals/7')
+    expect(await screen.findByText('Could not load the proposal')).toBeTruthy()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
+  test('a path below a section without items is not found', async () => {
+    at('/settings/volumes/x')
+    expect(await screen.findByTestId('not-found')).toBeTruthy()
   })
 })

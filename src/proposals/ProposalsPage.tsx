@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useState, type JSX } from 'react'
 import { formatAge, useNow } from '../chat/agentAge'
 import { FormError, usePoll } from '../triggers'
+import { ApiError } from '../api/client'
 import { getProposal, listProposals, type ProposalView } from './api'
 import { ProposalReviewDialog } from './ProposalReviewDialog'
 import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
@@ -20,25 +21,43 @@ export interface ProposalsPageProps {
   onBack: () => void
 }
 
-export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
-  const now = useNow()
-  const [tab, setTab] = useState<TabId>('active')
-  const { itemId, open, close } = useItemRoute('proposals')
-  const [fetched, setFetched] = useState<{ id: string; proposal?: ProposalView }>()
-  const { data, error, loading, refresh } = usePoll(() => listProposals(tab), POLL_MS, [tab])
-  const rows = data ?? []
-  // The open proposal is fetched by its URL id, so a closed one or one outside the tab opens too.
+interface Fetched {
+  id: string
+  proposal?: ProposalView
+  failed?: boolean
+}
+
+/** The proposal named by the URL id, fetched on its own so a closed one or one outside the tab opens too; a 404 is `missing`, any other failure `failed`. */
+function useOpenProposal(itemId: string | undefined) {
+  const [fetched, setFetched] = useState<Fetched>()
+  // a proposal reopened later starts from a fresh fetch, never from the copy cached at its last open
+  const [seen, setSeen] = useState(itemId)
+  if (seen !== itemId) {
+    setSeen(itemId)
+    setFetched(undefined)
+  }
   useEffect(() => {
     if (!itemId) return
     let live = true
-    getProposal(Number(itemId)).then((proposal) => live && setFetched({ id: itemId, proposal }), () => live && setFetched({ id: itemId }))
+    getProposal(Number(itemId)).then(
+      (proposal) => live && setFetched({ id: itemId, proposal }),
+      (e: unknown) => live && setFetched(e instanceof ApiError && e.status === 404 ? { id: itemId } : { id: itemId, failed: true }),
+    )
     return () => {
       live = false
     }
   }, [itemId])
   const current = fetched?.id === itemId ? fetched : undefined
-  const opened = current?.proposal ?? null
-  const missing = current !== undefined && !current.proposal
+  return { opened: current?.proposal ?? null, missing: current !== undefined && !current.proposal && !current.failed, failed: current?.failed }
+}
+
+export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
+  const now = useNow()
+  const [tab, setTab] = useState<TabId>('active')
+  const { itemId, open, close } = useItemRoute('proposals')
+  const { data, error, loading, refresh } = usePoll(() => listProposals(tab), POLL_MS, [tab])
+  const rows = data ?? []
+  const { opened, missing, failed } = useOpenProposal(itemId)
   const columns: Column<ProposalView>[] = [
     { key: 'kind', label: 'Kind', role: 'meta', render: (p) => p.kind },
     { key: 'target', label: 'Target', role: 'primary', render: (p) => p.target_name },
@@ -56,6 +75,7 @@ export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
         <Tab value="closed" label="Closed" />
       </Tabs>
       {error && <FormError error={error} />}
+      {failed && <FormError error="Could not load the proposal" />}
       {!loading && !error && rows.length === 0 && <Typography color="text.secondary">{`No ${tab} proposals`}</Typography>}
       {rows.length > 0 && (
         <ResponsiveTable

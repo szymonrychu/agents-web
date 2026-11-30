@@ -157,4 +157,12 @@ describe('VolumesPage', () => {
     expect((screen.getByLabelText('Backup excludes') as HTMLTextAreaElement).value).toBe('tmp/**')
     expect(screen.getByText(/mounted volume is not affected/)).toBeTruthy()
   })
+
+  test('a volume with no backup versions has no link to Backups', async () => {
+    const u = userEvent.setup()
+    api.getVolume.mockResolvedValue(detail({ versions: [] }))
+    mount()
+    await openDetails(u)
+    expect(screen.queryByRole('link', { name: 'Open in Backups' })).toBeNull()
+  })
 })

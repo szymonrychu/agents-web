@@ -26,7 +26,7 @@ const drawer = <VolumeDetailDrawer volumeId="v1" caps={undefined as never} onClo
 beforeEach(() => {
   setViewport(1440)
   api.listScheduleRuns.mockResolvedValue([{ id: 'r1', schedule_id: 's1', fire_time: TS, trigger: 'manual', status: 'handled', reason: null, session_id: 'sid-1', session_slug: 'agent-x', created_at: TS, updated_at: TS }])
-  vol.getVolume.mockResolvedValue({ id: 'v1', name: 'data', projects: [], description: '', labels: [], exclude: [], size: '1Gi', storage_class: 'x', state: 'ready', state_reason: null, attachments: 0, mounted: 0, current_version: null, content_version: null, last_save_at: null, created_at: TS, presets: [], claims: [], versions: [] })
+  vol.getVolume.mockResolvedValue({ id: 'v1', name: 'data', projects: [], description: '', labels: [], exclude: [], size: '1Gi', storage_class: 'x', state: 'ready', state_reason: null, attachments: 0, mounted: 0, current_version: null, content_version: null, last_save_at: null, created_at: TS, presets: [], claims: [], versions: [{ id: 'ver-1', created_at: TS, origin: 'save', live: false }] })
   vol.volumeEvents.mockResolvedValue({ items: [], next_cursor: null })
 })
 afterEach(cleanup)
