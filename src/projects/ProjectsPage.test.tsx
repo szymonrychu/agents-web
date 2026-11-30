@@ -6,14 +6,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { theme } from '../theme'
 import type { Project } from './api'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { ProjectProvider, useProject } from './ProjectContext'
 import { ProjectsPage } from './ProjectsPage'
 import { loadConfig, resetConfig } from '../config/backends'
 import { emittedCssFor } from '../test/emittedCss'
 import { setViewport } from '../test/viewport'
 
-const api = vi.hoisted(() => ({ listProjects: vi.fn(), createProject: vi.fn(), patchProject: vi.fn(), projectsSummary: vi.fn(), listProjectMessages: vi.fn() }))
+const api = vi.hoisted(() => ({ listProjects: vi.fn(), createProject: vi.fn(), patchProject: vi.fn(), projectsSummary: vi.fn(), listProjectMessages: vi.fn(), getProject: vi.fn() }))
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), ...api }))
 const queueApi = vi.hoisted(() => ({ listSpecQueue: vi.fn(), moveQueued: vi.fn(), removeQueued: vi.fn(), putAutostart: vi.fn() }))
 vi.mock('./autostartApi', async (orig) => ({ ...(await orig<typeof import('./autostartApi')>()), ...queueApi }))
@@ -24,7 +24,8 @@ const project = (slug: string, over: Partial<Project> = {}): Project => ({
 function Selector() {
   return <div data-testid="selector">{useProject().projects.map((p) => p.slug).join(',')}</div>
 }
-const mount = () => render(<MemoryRouter><ProjectProvider><ThemeProvider theme={theme}><Selector /><ProjectsPage onBack={() => {}} /></ThemeProvider></ProjectProvider></MemoryRouter>)
+const page = <ProjectProvider><ThemeProvider theme={theme}><Selector /><ProjectsPage onBack={() => {}} /></ThemeProvider></ProjectProvider>
+const mount = () => render(<MemoryRouter initialEntries={['/settings/projects']}><Routes><Route path="/settings/:section/*" element={page} /></Routes></MemoryRouter>)
 
 beforeEach(() => {
   setViewport(1440)
@@ -105,6 +106,7 @@ describe('ProjectsPage', () => {
 
   test('edit changes name and description, slug is fixed', async () => {
     api.patchProject.mockResolvedValue(project('alpha'))
+    api.getProject.mockResolvedValue(project('alpha'))
     const user = userEvent.setup()
     mount()
     const row = (await screen.findByText('Name alpha')).closest('tr')!
@@ -117,6 +119,19 @@ describe('ProjectsPage', () => {
     await user.type(within(dialog).getByLabelText('Description'), 'New text')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith('alpha', { name: 'Renamed', description: 'New text' }))
+  })
+
+  test('reopening a project loads its current values, not the ones seen before closing', async () => {
+    api.getProject.mockResolvedValueOnce(project('alpha')).mockResolvedValue(project('alpha', { name: 'Fresh name' }))
+    const user = userEvent.setup()
+    mount()
+    const row = (await screen.findByText('Name alpha')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: 'Edit' }))
+    expect((await within(await screen.findByRole('dialog')).findByLabelText('Name') as HTMLInputElement).value).toBe('Name alpha')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(within((await screen.findByText('Name alpha')).closest('tr')!).getByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect((within(screen.getByRole('dialog')).getByLabelText('Name') as HTMLInputElement).value).toBe('Fresh name'))
   })
 
   test('archive asks for confirmation and is disabled for default', async () => {

@@ -6,7 +6,7 @@ import { settingsPath } from './paths'
 import { useMenuEntries } from './registry'
 
 /** Sections whose pages route an open item as `/settings/<section>/<id>`; any other section has no path below it. */
-const ITEM_SECTIONS = new Set(['presets', 'vault', 'proposals', 'schedules', 'backups'])
+const ITEM_SECTIONS = new Set(['presets', 'vault', 'proposals', 'schedules', 'backups', 'webhooks', 'volumes', 'projects', 'chats', 'history'])
 
 /** `/settings/<section>`: the page of that settings menu entry; not found for a section no configured backend registers. */
 export function SettingsRoute() {

@@ -6,6 +6,8 @@ import Button from '@mui/material/Button'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
+import { ApiError } from '../api/client'
+import { ItemNotFound } from '../backends/useItemRoute'
 import { ChatLog } from '../chat/ChatLog'
 import { filterByAgents, splitSubagents } from '../chat/chatModel'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
@@ -84,6 +86,7 @@ export function HistorySessionView({ sessionId, onBack, onDeleted }: HistorySess
     setDeleteError(undefined)
   }
 
+  if (error instanceof ApiError && error.status === 404) return <ItemNotFound onClose={onBack} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, height: '100%', minHeight: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

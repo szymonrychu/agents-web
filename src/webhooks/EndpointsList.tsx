@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { presetInProject } from '../projects/scope'
 import { useProject } from '../projects/ProjectContext'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
-import { FormError, ProjectCell, usePresetIndex } from '../triggers'
+import { FormError, ProjectCell, usePresetIndexState } from '../triggers'
+import type { PresetInfo } from '../triggers'
 import { deleteEndpoint, getMeta, listEndpoints, rotateEndpoint } from './api'
 import type { EndpointCreated, EndpointView, WebhookMeta } from './api'
 import { CopyButton } from './copy'
@@ -22,18 +24,33 @@ export interface EndpointsListProps {
   onCreate?: () => void
 }
 
+type FormState = { mode: EndpointFormMode; endpoint: EndpointView } | null
+
+/** The URL's endpoint is edited; otherwise a transient clone, if one was started. */
+const formOf = (opened: EndpointView | undefined, clone: EndpointView | null): FormState =>
+  opened ? { mode: 'edit', endpoint: opened } : clone ? { mode: 'clone', endpoint: clone } : null
+
+/** The endpoints of the selected project, the one the URL opens, and whether the URL names none that exists. */
+function openEndpoint(endpoints: EndpointView[] | null, presets: Record<string, PresetInfo>, project: string | null, itemId: string | undefined) {
+  const visible = (endpoints ?? []).filter((ep) => presetInProject(ep.preset_id, presets, project))
+  const opened = itemId ? visible.find((ep) => String(ep.id) === itemId) : undefined
+  return { visible, opened, missing: Boolean(itemId && endpoints && !opened) }
+}
+
 const ruleCount = (ep: EndpointView) => ep.filters.allow.length + ep.filters.deny.length
 
 export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsListProps) {
   const [endpoints, setEndpoints] = useState<EndpointView[] | null>(null)
-  const presets = usePresetIndex()
+  const { index: presets, loaded: presetsLoaded, error: presetsError } = usePresetIndexState()
+  const { itemId, open, close } = useItemRoute('webhooks')
   const { project } = useProject()
   const [error, setError] = useState<unknown>(null)
   const [rotating, setRotating] = useState<EndpointView | null>(null)
   const [deleting, setDeleting] = useState<EndpointView | null>(null)
   const [credentials, setCredentials] = useState<EndpointCreated | null>(null)
   const [editing, setEditing] = useState<EndpointView | null>(null)
-  const [form, setForm] = useState<{ mode: EndpointFormMode; endpoint: EndpointView } | null>(null)
+  // Edit is the URL's endpoint; Clone is a transient dialog.
+  const [clone, setClone] = useState<EndpointView | null>(null)
   const [meta, setMeta] = useState<WebhookMeta | null>(null)
   const [metaError, setMetaError] = useState<unknown>(null)
 
@@ -71,10 +88,13 @@ export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsList
   }
   // A one-time secret or password is shown only when the call issued one (a plain edit issues none).
   const formDone = (result: EndpointCreated) => {
-    setForm(null)
+    closeForm()
     if (result.secret || result.password) setCredentials(result)
     onChanged()
   }
+  const { visible, opened, missing } = openEndpoint(endpoints, presets, project, itemId)
+  const form = formOf(opened, clone)
+  const closeForm = () => (clone ? setClone(null) : close())
   const remove = async () => {
     const target = deleting
     setDeleting(null)
@@ -101,10 +121,12 @@ export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsList
     { key: 'rotated', label: 'Rotated', role: 'meta', render: (ep) => <DateTime iso={ep.credentials_rotated_at} /> },
   ]
 
+  if (missing && (project === null || presetsLoaded)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <FormError error={error as never} />
       <FormError error={metaError as never} />
+      {project !== null && <FormError error={presetsError} />}
       {endpoints && endpoints.length === 0 ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Typography color="text.secondary">No endpoints yet</Typography>
@@ -112,14 +134,14 @@ export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsList
         </Box>
       ) : (
         <ResponsiveTable
-          rows={(endpoints ?? []).filter((ep) => presetInProject(ep.preset_id, presets, project))}
+          rows={visible}
           columns={columns}
           rowKey={(ep) => String(ep.id)}
           ariaLabel="Endpoints"
           cardLabel={(ep) => `Endpoint ${ep.suffix}`}
           actions={(ep) => [
-            { label: 'Edit', onClick: () => setForm({ mode: 'edit', endpoint: ep }) },
-            { label: 'Clone', onClick: () => setForm({ mode: 'clone', endpoint: ep }) },
+            { label: 'Edit', onClick: () => open(String(ep.id)) },
+            { label: 'Clone', onClick: () => setClone(ep) },
             { label: `Filters (${ruleCount(ep)})`, disabled: !fieldsOf(ep), onClick: () => setEditing(ep) },
             { label: 'Rotate credentials', onClick: () => setRotating(ep) },
             { label: 'Delete', color: 'error', onClick: () => setDeleting(ep) },
@@ -144,8 +166,8 @@ export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsList
       )}
       {form && (
         <EndpointFormDialog
-          open mode={form.mode} endpoint={form.endpoint} onClose={() => setForm(null)} onDone={formDone}
-          onRotate={() => { setRotating(form.endpoint); setForm(null) }}
+          open mode={form.mode} endpoint={form.endpoint} onClose={closeForm} onDone={formDone}
+          onRotate={() => { setRotating(form.endpoint); closeForm() }}
         />
       )}
       <CredentialsDialog endpoint={credentials} onClose={() => setCredentials(null)} />

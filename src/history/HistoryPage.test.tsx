@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -33,7 +34,7 @@ const row = (id: number, over: Partial<SessionSummary> = {}): SessionSummary => 
 const detailOf = (r: SessionSummary) => ({ ...r, session: {}, agents: [] })
 const pageOf = (from: number, count: number) => Array.from({ length: count }, (_, i) => row(from - i))
 
-const mount = (onBack = () => {}) => render(<ThemeProvider theme={theme}><HistoryPage onBack={onBack} /></ThemeProvider>)
+const mount = (onBack = () => {}) => render(<MemoryRouter initialEntries={['/settings/history']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={<HistoryPage onBack={onBack} />} /></Routes></ThemeProvider></MemoryRouter>)
 const search = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Search' }))
 
 beforeEach(() => {

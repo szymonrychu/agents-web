@@ -15,7 +15,7 @@ import { PageHeader } from '../layout/PageHeader'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
 import type { RowAction } from '../layout/RowActions'
 import { DateTime } from '../common/DateTime'
-import { FormError, ProjectCell, RunStatusChip, usePoll, usePresetIndex } from '../triggers'
+import { FormError, ProjectCell, RunStatusChip, usePoll, usePresetIndexState } from '../triggers'
 import type { FormErrorValue, RunStatus } from '../triggers'
 import { deleteSchedule, listSchedules, runScheduleNow, updateSchedule } from './api'
 import type { ScheduleView } from './api'
@@ -33,7 +33,7 @@ const POLL_MS = 10_000
 
 export function SchedulesPage({ onBack }: SchedulesPageProps) {
   const { data, error, refresh } = usePoll(listSchedules, POLL_MS, [])
-  const presets = usePresetIndex()
+  const { index: presets, loaded: presetsLoaded, error: presetsError } = usePresetIndexState()
   const { project } = useProject()
   const { itemId, open, close } = useItemRoute('schedules')
   const [runKeys, setRunKeys] = useState<Record<string, number>>({})
@@ -99,8 +99,8 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   ]
 
   const schedules = (data ?? []).filter((s) => presetInProject(s.preset_id, presets, project))
-  // the project filter needs the preset index; judge only once it has loaded
-  const judged = data && (project === null || Object.keys(presets).length > 0)
+  // the project filter needs the preset index; judge only once its call has succeeded (an empty index is a result too)
+  const judged = data && (project === null || presetsLoaded)
   if (itemId && judged && !schedules.some((s) => s.id === itemId)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
@@ -109,6 +109,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
       </PageHeader>
       <FormError error={error} />
       <FormError error={actionError} />
+      {project !== null && <FormError error={presetsError} />}
       {data && schedules.length === 0 ? (
         <Typography color="text.secondary">
           No schedules yet. A schedule starts an agent session from a preset on a cron timetable, sending it a prompt each time it fires.

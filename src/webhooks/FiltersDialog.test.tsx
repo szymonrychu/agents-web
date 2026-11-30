@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -46,9 +47,11 @@ const GRAFANA = view({ id: 2, suffix: 'g2', url: 'https://h.example/webhook/g2',
 function Harness({ onChanged }: { onChanged?: () => void }) {
   const [key, setKey] = useState(0)
   return (
-    <ThemeProvider theme={theme}>
-      <EndpointsList refreshKey={key} onChanged={() => { onChanged?.(); setKey((k) => k + 1) }} />
-    </ThemeProvider>
+    <MemoryRouter>
+      <ThemeProvider theme={theme}>
+        <EndpointsList refreshKey={key} onChanged={() => { onChanged?.(); setKey((k) => k + 1) }} />
+      </ThemeProvider>
+    </MemoryRouter>
   )
 }
 

@@ -2,7 +2,7 @@
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { theme } from '../theme'
@@ -37,7 +37,7 @@ const detail = (o: Partial<VolumeDetail> = {}): VolumeDetail => ({
   versions: [{ id: 'ver-1', created_at: TS, origin: 'save', live: false }], ...o,
 } as VolumeDetail)
 
-const mount = () => render(<ThemeProvider theme={theme}><MemoryRouter><VolumesPage onBack={() => {}} /></MemoryRouter></ThemeProvider>)
+const mount = () => render(<ThemeProvider theme={theme}><MemoryRouter initialEntries={['/settings/volumes']}><Routes><Route path="/settings/:section/*" element={<VolumesPage onBack={() => {}} />} /></Routes></MemoryRouter></ThemeProvider>)
 
 beforeEach(() => {
   setViewport(1440)

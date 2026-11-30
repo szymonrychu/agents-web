@@ -1,5 +1,5 @@
 /** Projects: list with preset, session, task and decision counts; create, edit and archive. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
@@ -11,6 +11,7 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { isConfigured } from '../config/backends'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { PageHeader } from '../layout/PageHeader'
@@ -22,7 +23,8 @@ import { ProjectRoom } from './ProjectRoom'
 import { listSpecQueue } from './autostartApi'
 import type { ProjectQueue } from './autostartApi'
 import { SpecQueuePanel } from './SpecQueuePanel'
-import { createProject, listProjects, patchProject, projectsSummary } from './api'
+import { ApiError } from '../api/client'
+import { createProject, getProject, listProjects, patchProject, projectsSummary } from './api'
 import type { Project, ProjectSummary } from './api'
 
 
@@ -84,6 +86,27 @@ function ProjectDialog({ editing, onClose, onSaved }: { editing: Editing; onClos
   )
 }
 
+type OpenState = { slug: string; project?: Project; missing?: boolean; error?: Error }
+
+/** The project in the URL, fetched by slug so an archived project opens too; missing for an unknown slug. */
+function useOpenProject(slug: string | undefined): OpenState | null {
+  const [state, setState] = useState<OpenState | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let live = true
+    getProject(slug).then(
+      (project) => live && setState({ slug, project }),
+      (e: unknown) => live && setState(e instanceof ApiError && e.status === 404 ? { slug, missing: true } : { slug, error: e instanceof Error ? e : new Error(String(e)) }),
+    )
+    // closing drops the fetched project, so reopening the same slug loads it fresh
+    return () => {
+      live = false
+      setState(null)
+    }
+  }, [slug])
+  return slug && state?.slug === slug ? state : null
+}
+
 export function ProjectsPage({ onBack }: { onBack: () => void }) {
   const [showArchived, setShowArchived] = useState(false)
   const { refreshProjects } = useProject()
@@ -92,10 +115,12 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
   const queues = usePoll(() => listSpecQueue().catch((): ProjectQueue[] => []), POLL_MS, [])
   const [expanded, setExpanded] = useState<string | null>(null)
   const autostart = isConfigured('taskboard')
-  const [editing, setEditing] = useState<Editing | null>(null)
+  const { itemId, open, close } = useItemRoute('projects')
+  const [creating, setCreating] = useState(false)
   const [archiving, setArchiving] = useState<Project | null>(null)
   const [room, setRoom] = useState<string | null>(null)
   const [actionError, setActionError] = useState<Error | null>(null)
+  const openProject = useOpenProject(itemId)
 
   const summaryOf = (slug: string) => board.data?.find((s) => s.project === slug)
   const queuedOf = (slug: string) => queues.data?.find((q) => q.project === slug)?.items.length ?? 0
@@ -111,6 +136,10 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
     refreshProjects()
     await refresh().catch(() => {})
   }
+  const saved = () => {
+    refreshProjects()
+    void refresh().catch(() => {})
+  }
   const confirmArchive = () => {
     const p = archiving
     setArchiving(null)
@@ -120,7 +149,7 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
   const actions = (p: Project): RowAction[] => [
     ...(autostart ? [{ label: 'Autostart', expanded: expanded === p.slug, onClick: () => setExpanded(expanded === p.slug ? null : p.slug) }] : []),
     { label: 'Room', onClick: () => setRoom(p.slug) },
-    { label: 'Edit', onClick: () => setEditing({ mode: 'edit', project: p }) },
+    { label: 'Edit', onClick: () => open(p.slug) },
     p.archived
       ? { label: 'Restore', onClick: () => void setArchived(p, false) }
       : { label: 'Archive', color: 'error' as const, disabled: p.slug === 'default', onClick: () => setArchiving(p) },
@@ -146,13 +175,15 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
     { key: 'waiting', label: 'Waiting decisions', role: 'meta', align: 'right', render: (p) => count(summaryOf(p.slug)?.waiting_decisions) },
   ]
 
+  if (openProject?.missing) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Projects" onBack={onBack}>
         <FormControlLabel control={<Switch checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />} label="Archived only" />
-        <Button variant="contained" onClick={() => setEditing({ mode: 'create' })}>New project</Button>
+        <Button variant="contained" onClick={() => setCreating(true)}>New project</Button>
       </PageHeader>
       <FormError error={actionError} />
+      <FormError error={openProject?.error ?? null} />
       <FormError error={error} />
       <ResponsiveTable
         rows={data ?? []}
@@ -163,17 +194,8 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
         actions={actions}
         below={(p) => (autostart && expanded === p.slug ? <SpecQueuePanel project={p.slug} /> : null)}
       />
-      {editing && (
-        <ProjectDialog
-          editing={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null)
-            refreshProjects()
-            void refresh().catch(() => {})
-          }}
-        />
-      )}
+      {creating && <ProjectDialog editing={{ mode: 'create' }} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); saved() }} />}
+      {openProject?.project && <ProjectDialog editing={{ mode: 'edit', project: openProject.project }} onClose={close} onSaved={() => { close(); saved() }} />}
       {room && <ProjectRoom slug={room} onClose={() => setRoom(null)} />}
       <ConfirmDialog
         open={archiving !== null}
