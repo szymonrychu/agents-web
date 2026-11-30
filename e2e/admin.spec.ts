@@ -48,10 +48,14 @@ async function openScreen(page: Page, screen: Screen) {
     await page.goto('/')
     await page.getByRole('button', { name: 'Open menu' }).click()
     await page.getByRole('region', { name: 'Settings' }).getByRole('button', { name: screen.open.menu, exact: true }).click()
+    // a section is a route now: until the URL moves, the sessions list of '/' still shows its own articles
+    if (screen.name !== 'Sessions') await page.waitForURL(/\/settings\//)
   }
   await screen.then?.(page)
   if (screen.readyText) await expect(page.getByText(screen.readyText)).toBeVisible()
   else await expect(page.locator('article').first()).toBeVisible()
+  // Backups loads its cleanup switches apart from the list
+  if (screen.bothSwitchStates) await expect(page.locator('.MuiSwitch-root').first()).toBeVisible()
 }
 
 interface Layout {
