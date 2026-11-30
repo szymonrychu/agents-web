@@ -54,7 +54,7 @@ export function useShellDialogs({ sessions, attention, schedulesPath }: ShellDia
           key={`${proposal.id}:${proposal.revision}`}
           proposal={proposal}
           onClose={() => setProposal(null)}
-          schedulesPath={schedulesPath}
+          schedulesPath={schedulesPath && keepProject(schedulesPath, search)}
           toSession={(id) => sessionPath(sessions[id]?.session.slug ?? id, search)}
           onChanged={() => setProposalsRefresh((n) => n + 1)}
         />

@@ -32,7 +32,7 @@ const session = (id: string, slug: string, closes_at: string | null, preset_name
 const NOW = new Date('2026-01-01T12:00:00Z').getTime()
 const LIST = [session('c1', 'alpha', '2026-01-01T14:30:00Z'), session('c2', 'beta', null, null)]
 
-const wrap = (onBack = vi.fn(), onOpen = vi.fn()) => ({ onBack, onOpen, ...render(<ThemeProvider theme={theme}><SessionsPage onBack={onBack} onOpen={onOpen} /></ThemeProvider>) })
+const wrap = (onOpen = vi.fn()) => ({ onOpen, ...render(<ThemeProvider theme={theme}><SessionsPage onOpen={onOpen} /></ThemeProvider>) })
 const row = (slug: string) => screen.getAllByRole('row').find((r) => within(r).queryByRole('button', { name: `Open ${slug}` }))!
 
 beforeEach(() => {

@@ -20,8 +20,6 @@ import { MoveProjectDialog } from './MoveProjectDialog'
 import { NewSessionDialog } from './NewSessionDialog'
 
 export interface SessionsPageProps {
-  /** Absent where the list is the section itself (`/sessions`). */
-  onBack?: () => void
   /** Opens the session's workspace. */
   onOpen: (sessionId: string) => void
 }
@@ -65,7 +63,7 @@ const COLUMNS: Column<SessionView>[] = [
   { key: 'labels', label: 'Labels', role: 'meta', render: (c) => ((c.labels ?? []).length > 0 ? <LabelChips labels={c.labels ?? []} /> : '-') },
 ]
 
-export function SessionsPage({ onBack, onOpen }: SessionsPageProps) {
+export function SessionsPage({ onOpen }: SessionsPageProps) {
   const [sessions, setSessions] = useState<SessionView[]>([])
   const [creating, setCreating] = useState(false)
   const { project } = useProject()
@@ -99,7 +97,7 @@ export function SessionsPage({ onBack, onOpen }: SessionsPageProps) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
-      <PageHeader title="Sessions" onBack={onBack}>
+      <PageHeader title="Sessions">
         <Button variant="outlined" onClick={() => setCreating(true)}>New session</Button>
       </PageHeader>
       <Box sx={{ width: { xs: '100%', sm: 'auto' } }}>

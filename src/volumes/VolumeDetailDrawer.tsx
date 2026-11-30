@@ -8,6 +8,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
+import { useProjectPath } from '../backends/paths'
 import { DateTime } from '../common/DateTime'
 import { listProjects } from '../projects/api'
 import { FormError } from '../triggers'
@@ -25,6 +26,7 @@ export interface VolumeDetailDrawerProps {
 }
 
 export function VolumeDetailDrawer({ volumeId, caps, onClose, onChanged }: VolumeDetailDrawerProps) {
+  const withProject = useProjectPath()
   const [vol, setVol] = useState<VolumeDetail>()
   const [events, setEvents] = useState<VolumeEventView[]>([])
   const [more, setMore] = useState(false)
@@ -116,7 +118,7 @@ export function VolumeDetailDrawer({ volumeId, caps, onClose, onChanged }: Volum
           </Box>
           <Box component="section" aria-label="Backup versions">
             <Typography sx={{ fontWeight: 500 }}>Backup versions</Typography>
-            <Link component={RouterLink} to={backupsLink(vol.name)}>Open in Backups</Link>
+            <Link component={RouterLink} to={withProject(backupsLink(vol.name))}>Open in Backups</Link>
             {vol.versions.map((v) => (
               <Box key={v.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <Typography variant="body2" sx={{ flexGrow: 1 }}><DateTime iso={v.created_at} /> {v.origin}{v.live ? ' (live)' : ''}{v.id === vol.current_version ? ' (current)' : ''}</Typography>

@@ -9,6 +9,7 @@ import { listScheduleRuns } from './api'
 import type { RunView } from './api'
 import { DateTime } from '../common/DateTime'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
+import { useProjectPath } from '../backends/paths'
 import { sessionPath } from '../sessions/paths'
 
 const LIMIT = 20
@@ -36,6 +37,7 @@ function Trigger({ run, onOpenSourceRun }: { run: RunView; onOpenSourceRun?: Sch
 }
 
 export function ScheduleRuns({ scheduleId, timezone, refreshKey, onOpenSourceRun, focusRunId }: ScheduleRunsProps) {
+  const withProject = useProjectPath()
   const { data, error } = usePoll(() => listScheduleRuns(scheduleId, LIMIT), POLL_MS, [scheduleId, refreshKey])
   const loaded = data !== null && data !== undefined
   useEffect(() => {
@@ -56,7 +58,7 @@ export function ScheduleRuns({ scheduleId, timezone, refreshKey, onOpenSourceRun
       role: 'meta',
       render: (r) =>
         r.session_id ? (
-          <Link component={RouterLink} to={sessionPath(r.session_id)}>{r.session_slug ?? r.session_id}</Link>
+          <Link component={RouterLink} to={withProject(sessionPath(r.session_id))}>{r.session_slug ?? r.session_id}</Link>
         ) : (
           (r.session_slug ?? r.session_id) || '-'
         ),
