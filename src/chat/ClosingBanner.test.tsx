@@ -119,3 +119,16 @@ describe('ClosingBanner', () => {
     expect(screen.getByRole('alert').textContent).toContain('<b>x</b>')
   })
 })
+
+describe('ClosingBanner usage close', () => {
+  test('usage close shows the hard-limit stop text and no Keep session', () => {
+    mount(session({ close_kind: 'usage', close_deadline_at: null, close_reason: 'usage_hard' }))
+    expect(screen.getByRole('alert').textContent).toContain('Weekly hard usage limit reached: this session hands off and stops')
+    expect(screen.queryByRole('button', { name: /keep session/i })).toBeNull()
+  })
+
+  test.each(['self', 'inactivity', 'autoclose'] as const)('%s close keeps the Keep session button', (kind) => {
+    mount(session({ close_kind: kind }))
+    expect(keep()).toBeTruthy()
+  })
+})

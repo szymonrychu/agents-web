@@ -63,6 +63,7 @@ function closingText(session: SessionView): string {
   if (session.close_kind === 'autoclose') {
     return at === null ? 'lifetime reached, closing when idle' : `lifetime reached, closing when idle, not before ${at}`
   }
+  if (session.close_kind === 'usage') return 'weekly hard usage limit reached, handing off and stopping'
   return session.close_reason ? `closing when idle: ${session.close_reason}` : 'closing when idle'
 }
 

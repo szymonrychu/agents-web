@@ -7,6 +7,7 @@ import { ApiError, cancelSessionClose, type SessionView } from '../api/client'
 import { utcClock } from '../ribbon/sessionStatus'
 import { formatAge, useNow } from './agentAge'
 
+const USAGE_STOP = 'Weekly hard usage limit reached: this session hands off and stops'
 const TOO_LATE = 'Too late: the session is already being discarded'
 
 export function ClosingBanner({ session }: { session: SessionView }) {
@@ -40,6 +41,7 @@ export function ClosingBanner({ session }: { session: SessionView }) {
           ? `Lifetime reached: closing when idle${age}`
           : `Lifetime reached: closing when idle, not before ${deadline}`
         : `Closing when idle${age}`
+  const usage = session.close_kind === 'usage'
   const shownError = error && error.sessionId === session.id ? error.text : null
   return (
     <Alert
@@ -47,12 +49,14 @@ export function ClosingBanner({ session }: { session: SessionView }) {
       variant="outlined"
       sx={{ my: 1 }}
       action={
-        <Button color="inherit" size="small" disabled={busy} onClick={keep}>
-          Keep session
-        </Button>
+        usage ? undefined : (
+          <Button color="inherit" size="small" disabled={busy} onClick={keep}>
+            Keep session
+          </Button>
+        )
       }
     >
-      {`${lead}${reason}`}
+      {usage ? USAGE_STOP : `${lead}${reason}`}
       {shownError ? (
         <Typography component="div" variant="caption" sx={{ color: 'error.main' }}>
           {shownError}
