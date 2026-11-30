@@ -3,6 +3,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useOutletContext, useParams } from 'react-router'
 import { ChatView } from '../chat/ChatView'
+import { isConfigured } from '../config/backends'
 import { NotFound } from '../layout/NotFound'
 import { Workspace } from '../layout/Workspace'
 import { SpecProgressPanel } from '../progress/SpecProgressPanel'
@@ -48,7 +49,7 @@ export function SessionRoute() {
     <Box sx={{ flexGrow: 1, minHeight: 0 }}>
       <Workspace
         sessionId={entry.session.id}
-        progress={<SpecProgressPanel sessionId={entry.session.id} />}
+        progress={isConfigured('taskboard') ? <SpecProgressPanel sessionId={entry.session.id} /> : undefined}
         chat={<ChatView session={entry.session} agents={sortedAgents(entry)} />}
       />
     </Box>

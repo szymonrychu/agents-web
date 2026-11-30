@@ -505,6 +505,30 @@ describe('section routes', () => {
     expect(screen.queryByTestId('not-found')).toBeNull()
   })
 
+  test('the progress panel is mounted only when the taskboard backend is configured', async () => {
+    mount('/sessions/alpha')
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    expect(screen.queryByRole('button', { name: 'Minimize Progress' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Spec progress' })).toBeNull()
+    cleanup()
+    await loadConfig(async () => new Response(JSON.stringify({ backends: [{ id: 'orchestrator', label: 'O', basePath: '/api/v1' }, { id: 'taskboard', label: 'T', basePath: '/tb/api/v1' }] })))
+    mount('/sessions/alpha')
+    expect(await screen.findByRole('button', { name: 'Minimize Progress' })).toBeTruthy()
+  })
+
+  test('a discarded tab opens the discarded view even when its slug now names a live session', async () => {
+    const router = mountRouter('/sessions/beta')
+    await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
+    emit('session_removed', { session_id: 'c2' })
+    await screen.findByText('Session beta was discarded')
+    // the slug is reused by a new live session
+    emit('session_status', { session: session('c9', 'beta') })
+    await waitFor(() => expect(tabs()).toHaveLength(3))
+    fireEvent.click(tabs().find((t) => within(t).queryByRole('img', { name: 'state discarded' }))!)
+    await waitFor(() => expect(where(router)).toBe('/sessions/c2'))
+    expect(await screen.findByText('Session beta was discarded')).toBeTruthy()
+  })
+
   test('a session path shows the load error, not not found, when the sessions failed to load', async () => {
     api.listSessions.mockRejectedValue(new Error('boom'))
     mount('/sessions/nope')

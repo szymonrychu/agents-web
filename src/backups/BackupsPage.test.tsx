@@ -138,6 +138,16 @@ describe('BackupsPage', () => {
     expect((screen.getByLabelText('Filter by name') as HTMLInputElement).value).toBe('team-b')
   })
 
+  test('an open name on a later page is found by following the cursor, not reported as not found', async () => {
+    api.listBackups
+      .mockResolvedValueOnce({ items: [named('volume-data-old')], next_cursor: 'c1' })
+      .mockResolvedValueOnce({ items: [named('volume-data')], next_cursor: null })
+    mount('/settings/backups/volume-data')
+    expect(await screen.findByText('volume-data')).toBeTruthy()
+    expect(api.listBackups).toHaveBeenLastCalledWith({ q: 'volume-data', cursor: 'c1' })
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
   test('typing a filter lists again with q', async () => {
     mount()
     await screen.findByText('team-a')

@@ -38,7 +38,11 @@ function Shell() {
   // The URL selects the session: `/sessions/<slug or id>`, whatever project is selected; other paths select no tab.
   const current = findSession(all.sessions, useMatch('/sessions/:ref')?.params.ref)
   const entries = useMenuEntries()
-  const show = (id: string) => navigate(sessionPath(all.sessions[id]?.session.slug ?? id, location.search))
+  // A discarded entry is opened by id: its slug may since belong to a live session, which a slug path would show instead.
+  const show = (id: string) => {
+    const entry = all.sessions[id]
+    navigate(sessionPath(entry && !entry.discarded ? entry.session.slug : id, location.search))
+  }
   // Dismissing the open session leaves its path in place (replace): the path would name nothing.
   const onDismiss = (id: string) => {
     dismiss(id)

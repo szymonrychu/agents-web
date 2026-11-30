@@ -57,18 +57,23 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
   // the first page again whenever the filter or `generation` changes (mount, after a copy or a delete)
   useEffect(() => {
     let cancelled = false
-    listBackups({ q: query || undefined }).then(
-      (page) => {
-        if (cancelled) return
-        setResult({ query, items: page.items })
-        setCursor(page.next_cursor)
-      },
-      (e: unknown) => !cancelled && fail(e),
-    )
+    // an open name may sit on a later page of its query: follow the cursor until it shows up, then judge
+    const load = async () => {
+      let page = await listBackups({ q: query || undefined })
+      let items = page.items
+      while (query === openName && page.next_cursor !== null && !items.some((b) => b.name === openName)) {
+        page = await listBackups({ q: query, cursor: page.next_cursor })
+        items = [...items, ...page.items]
+      }
+      if (cancelled) return
+      setResult({ query, items })
+      setCursor(page.next_cursor)
+    }
+    load().catch((e: unknown) => !cancelled && fail(e))
     return () => {
       cancelled = true
     }
-  }, [query, generation, fail])
+  }, [query, openName, generation, fail])
 
   const loadMore = async () => {
     setError(null)
