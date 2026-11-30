@@ -1,6 +1,7 @@
 /** The latest autostart record of a spec, as one line under the header. */
 import Typography from '@mui/material/Typography'
 import { Link as RouterLink } from 'react-router'
+import { useProjectPath } from '../backends/paths'
 import { STATE_TEXT, type AutostartState } from '../projects/autostartApi'
 import { sessionPath } from '../sessions/paths'
 import type { Spec } from './api'
@@ -14,8 +15,9 @@ function holdText(reason: string | null): string {
 }
 
 function Line({ start }: { start: SpecStart }) {
+  const withProject = useProjectPath()
   const link = (text: string) =>
-    start.session_id ? <RouterLink to={sessionPath(start.session_id)}>{text}</RouterLink> : text
+    start.session_id ? <RouterLink to={withProject(sessionPath(start.session_id))}>{text}</RouterLink> : text
   switch (start.status) {
     case 'handled':
       return start.mode === 'nudged' ? link('Messaged owner session') : link(`Started session ${start.slug ?? ''}`.trimEnd())
