@@ -5,6 +5,7 @@ import { useOutletContext, useParams } from 'react-router'
 import { ChatView } from '../chat/ChatView'
 import { NotFound } from '../layout/NotFound'
 import { Workspace } from '../layout/Workspace'
+import { SpecProgressPanel } from '../progress/SpecProgressPanel'
 import { sortedAgents, type SessionEntry, type SessionsState } from '../ribbon/useSessions'
 import { SessionsPage } from './SessionsPage'
 
@@ -45,7 +46,11 @@ export function SessionRoute() {
   }
   return (
     <Box sx={{ flexGrow: 1, minHeight: 0 }}>
-      <Workspace sessionId={entry.session.id} chat={<ChatView session={entry.session} agents={sortedAgents(entry)} />} />
+      <Workspace
+        sessionId={entry.session.id}
+        progress={<SpecProgressPanel sessionId={entry.session.id} />}
+        chat={<ChatView session={entry.session} agents={sortedAgents(entry)} />}
+      />
     </Box>
   )
 }
