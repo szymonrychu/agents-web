@@ -7,6 +7,7 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { useItemRoute } from '../backends/useItemRoute'
 import { PageHeader } from '../layout/PageHeader'
 import { FormError } from '../triggers'
 import { listSessions } from './api'
@@ -41,7 +42,7 @@ export function HistoryPage({ onBack }: HistoryPageProps) {
   const [exhausted, setExhausted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error>()
-  const [open, setOpen] = useState<SessionSummary>()
+  const { itemId, open, close } = useItemRoute('history')
   const latest = useRef(0)
 
   const qTooShort = q.length > 0 && q.length < MIN_Q
@@ -80,7 +81,7 @@ export function HistoryPage({ onBack }: HistoryPageProps) {
   }
 
   const afterDelete = () => {
-    setOpen(undefined)
+    close()
     setSessions([])
     setExhausted(false)
     if (submitted) void fetchPage(submitted, false)
@@ -91,7 +92,7 @@ export function HistoryPage({ onBack }: HistoryPageProps) {
     if (submitted && last) void fetchPage({ ...submitted, before_id: last.id }, true)
   }
 
-  if (open) return <HistorySessionView sessionId={open.session_id} onBack={() => setOpen(undefined)} onDeleted={afterDelete} />
+  if (itemId) return <HistorySessionView sessionId={itemId} onBack={close} onDeleted={afterDelete} />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
@@ -122,7 +123,7 @@ export function HistoryPage({ onBack }: HistoryPageProps) {
       {submitted && !error && !loading && sessions.length === 0 ? (
         <Typography color="text.secondary">No sessions match.</Typography>
       ) : (
-        <HistoryResults sessions={sessions} onOpen={setOpen} />
+        <HistoryResults sessions={sessions} onOpen={(s) => open(s.session_id)} />
       )}
       {submitted && sessions.length > 0 && !exhausted && (
         <Button onClick={loadMore} disabled={loading} sx={{ alignSelf: 'flex-start' }}>Load more</Button>

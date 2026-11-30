@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { EditorView } from '@codemirror/view'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -45,7 +46,7 @@ const view = (over: Partial<EndpointView> = {}): EndpointView =>
   }) as EndpointView
 const created = (over: Partial<EndpointCreated> = {}): EndpointCreated => ({ ...view(), password: PASSWORD, secret: null, ...over }) as EndpointCreated
 
-const wrap = (ui: React.ReactElement) => <ThemeProvider theme={theme}>{ui}</ThemeProvider>
+const wrap = (ui: React.ReactElement) => <MemoryRouter initialEntries={['/settings/webhooks']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={ui} /></Routes></ThemeProvider></MemoryRouter>
 const apiError = (status: number, code: string, message: string) => new ApiError(status, code, message)
 
 beforeEach(() => {

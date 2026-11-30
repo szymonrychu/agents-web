@@ -101,8 +101,8 @@ describe('HistorySessionView header', () => {
     expect(onBack).toHaveBeenCalled()
   })
 
-  test('shows the server message when the session cannot be loaded', async () => {
-    api.getSession.mockRejectedValue(new ApiError(404, 'not_found', 'no such session'))
+  test('shows the server message when the session fails to load', async () => {
+    api.getSession.mockRejectedValue(new ApiError(500, 'internal', 'no such session'))
     mount()
     expect(await screen.findByText(/no such session/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()

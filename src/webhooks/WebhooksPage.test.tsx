@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -24,7 +25,7 @@ const endpoint = (id: number, suffix: string): EndpointView => ({
   auth_mode: 'basic', auth_header: null, hmac_algorithm: null, hmac_prefix: null, hmac_timestamp_header: null, has_secret: false, updated_at: '2026-10-25T10:00:00Z', then_schedule_ids: [],
 })
 
-const mount = () => render(<ThemeProvider theme={theme}><WebhooksPage onBack={() => {}} /></ThemeProvider>)
+const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><WebhooksPage onBack={() => {}} /></ThemeProvider></MemoryRouter>)
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
 
 beforeEach(() => {

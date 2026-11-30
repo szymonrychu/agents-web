@@ -8,6 +8,8 @@ import MenuItem from '@mui/material/MenuItem'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { ApiError } from '../api/client'
+import { ItemNotFound } from '../backends/useItemRoute'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { safeArea } from '../layout/safeArea'
 import { FormError, PresetSelect } from '../triggers'
@@ -38,12 +40,12 @@ export interface RoomDrawerProps {
 export function RoomDrawer({ roomId, onClose, onChanged }: RoomDrawerProps) {
   return (
     <Drawer anchor="right" open={roomId !== null} onClose={onClose} slotProps={{ paper: { role: 'dialog', 'aria-label': 'Room details', sx: { width: { xs: '100%', md: 640 }, p: 2, ...safeArea(['top', 'bottom', 'right'], 16) } } }}>
-      {roomId && <RoomPanel key={roomId} roomId={roomId} onChanged={onChanged} />}
+      {roomId && <RoomPanel key={roomId} roomId={roomId} onChanged={onChanged} onClose={onClose} />}
     </Drawer>
   )
 }
 
-function RoomPanel({ roomId, onChanged }: { roomId: string; onChanged: () => void }) {
+function RoomPanel({ roomId, onChanged, onClose }: { roomId: string; onChanged: () => void; onClose: () => void }) {
   const [room, setRoom] = useState<RoomDetail>()
   const [rule, setRule] = useState<RuleView>()
   const [rulesLoaded, setRulesLoaded] = useState(false)
@@ -55,6 +57,7 @@ function RoomPanel({ roomId, onChanged }: { roomId: string; onChanged: () => voi
   const [maySendFiles, setMaySendFiles] = useState(false)
   const [aliasesText, setAliasesText] = useState('')
   const [error, setError] = useState<Error>()
+  const [missing, setMissing] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [reload, setReload] = useState(0)
 
@@ -69,7 +72,11 @@ function RoomPanel({ roomId, onChanged }: { roomId: string; onChanged: () => voi
       setAnonymize(r.anonymize_names)
       setMaySendFiles(r.agents_may_send_files)
       setAliasesText(formatAliases(r.agent_aliases))
-    }, (e: unknown) => !cancelled && setError(e instanceof Error ? e : new Error(String(e))))
+    }, (e: unknown) => {
+      if (cancelled) return
+      if (e instanceof ApiError && e.status === 404) setMissing(true)
+      else setError(e instanceof Error ? e : new Error(String(e)))
+    })
     return () => { cancelled = true }
   }, [roomId])
 
@@ -125,6 +132,7 @@ function RoomPanel({ roomId, onChanged }: { roomId: string; onChanged: () => voi
   const locked = room ? room.kind === 'infrastructure' || room.encrypted || !rulesLoaded : true
   const verb = pending === 'allow' ? 'Allow' : pending === 'deny' ? 'Deny' : 'Remove'
 
+  if (missing) return <ItemNotFound onClose={onClose} />
   return (
     <>
       {room && (

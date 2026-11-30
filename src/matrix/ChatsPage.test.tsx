@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
@@ -32,7 +32,7 @@ const msg = (id: string, over: Partial<MessageView> = {}): MessageView => ({
   id, at: '2026-10-25T10:00:00Z', body: `body ${id}`, direction: 'in', reason: null, run_id: null, sender: '@a:hs', sender_name: 'Alice', status: 'handled', ...over,
 })
 
-const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><ChatsPage onBack={() => {}} /></ThemeProvider></MemoryRouter>)
+const mount = () => render(<MemoryRouter initialEntries={['/settings/chats']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={<ChatsPage onBack={() => {}} />} /></Routes></ThemeProvider></MemoryRouter>)
 const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
 let rooms: RoomView[]

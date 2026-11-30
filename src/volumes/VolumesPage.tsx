@@ -4,6 +4,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { DateTime } from '../common/DateTime'
 import { PageHeader } from '../layout/PageHeader'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
@@ -19,7 +20,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string>()
   const [tick, setTick] = useState(0)
   const [creating, setCreating] = useState(false)
-  const [detail, setDetail] = useState<string>()
+  const { itemId, open, close } = useItemRoute('volumes')
   const caps = useCaps()
   const reload = () => setTick((t) => t + 1)
 
@@ -45,6 +46,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
     { key: 'save', label: 'Last save', role: 'meta', render: (v) => <DateTime iso={v.last_save_at} /> },
   ]
 
+  if (itemId && loaded && !error && !rows.some((v) => v.id === itemId)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Volumes" onBack={onBack}>
@@ -60,7 +62,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
           rowKey={(v) => v.id}
           ariaLabel="Volumes"
           cardLabel={(v) => `Volume ${v.name}`}
-          actions={(v) => [{ label: 'Details', ariaLabel: `Details of ${v.name}`, onClick: () => setDetail(v.id) }]}
+          actions={(v) => [{ label: 'Details', ariaLabel: `Details of ${v.name}`, onClick: () => open(v.id) }]}
         />
       )}
       {creating && (
@@ -73,7 +75,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
           }}
         />
       )}
-      {detail && <VolumeDetailDrawer volumeId={detail} caps={caps} onClose={() => setDetail(undefined)} onChanged={reload} />}
+      {itemId && <VolumeDetailDrawer volumeId={itemId} caps={caps} onClose={close} onChanged={reload} />}
     </Box>
   )
 }

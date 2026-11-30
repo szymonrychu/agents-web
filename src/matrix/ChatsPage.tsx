@@ -5,6 +5,7 @@ import Box from '@mui/material/Box'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
+import { useItemRoute } from '../backends/useItemRoute'
 import { presetInProject } from '../projects/scope'
 import { useProject } from '../projects/ProjectContext'
 import { PageHeader } from '../layout/PageHeader'
@@ -27,7 +28,7 @@ export function ChatsPage({ onBack }: ChatsPageProps) {
   const [kind, setKind] = useState(ALL)
   const [access, setAccess] = useState(ALL)
   const [tab, setTab] = useState<TabName>('rooms')
-  const [selected, setSelected] = useState<string | null>(null)
+  const { itemId, open, close } = useItemRoute('chats')
   const presets = usePresetIndex()
   const { project } = useProject()
 
@@ -62,14 +63,14 @@ export function ChatsPage({ onBack }: ChatsPageProps) {
             presets={presets}
             onKind={setKind}
             onAccess={setAccess}
-            onSelect={(r) => setSelected(r.room_id)}
+            onSelect={(r) => open(r.room_id)}
           />
           {rooms && rooms.length === 0 && <Typography color="text.secondary">No rooms discovered yet.</Typography>}
         </Box>
       )}
       {tab === 'users' && <UsersTable />}
       {tab === 'rules' && <RulesPanel meta={meta} />}
-      <RoomDrawer roomId={selected} onClose={() => setSelected(null)} onChanged={() => void refresh()} />
+      <RoomDrawer roomId={itemId ?? null} onClose={close} onChanged={() => void refresh()} />
     </Box>
   )
 }

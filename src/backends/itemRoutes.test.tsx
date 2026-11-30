@@ -17,13 +17,32 @@ const api = vi.hoisted(() => ({
   listSchedules: vi.fn(),
   listBackups: vi.fn(),
   runScheduleNow: vi.fn(),
+  listEndpoints: vi.fn(),
+  getMeta: vi.fn(),
+  listVolumes: vi.fn(),
+  getProject: vi.fn(),
+  listProjects: vi.fn(),
+  listRooms: vi.fn(),
+  getRoom: vi.fn(),
+  listSessions: vi.fn(),
+  getSession: vi.fn(),
 }))
 vi.mock('../api/client', async (orig) => ({ ...(await orig<typeof import('../api/client')>()), listPresets: api.listPresets }))
 vi.mock('../vault/api', async (orig) => ({ ...(await orig<typeof import('../vault/api')>()), listEntries: api.listEntries }))
 vi.mock('../proposals/api', async (orig) => ({ ...(await orig<typeof import('../proposals/api')>()), listProposals: api.listProposals, getProposal: api.getProposal }))
 vi.mock('../schedules/api', async (orig) => ({ ...(await orig<typeof import('../schedules/api')>()), listSchedules: api.listSchedules, runScheduleNow: api.runScheduleNow }))
 vi.mock('../api/backups', async (orig) => ({ ...(await orig<typeof import('../api/backups')>()), listBackups: api.listBackups }))
-vi.mock('../projects/api', () => ({ listProjects: vi.fn().mockResolvedValue([]) }))
+vi.mock('../webhooks/api', async (orig) => ({ ...(await orig<typeof import('../webhooks/api')>()), listEndpoints: api.listEndpoints, getMeta: api.getMeta, listEvents: async () => [] }))
+vi.mock('../volumes/api', async (orig) => ({ ...(await orig<typeof import('../volumes/api')>()), listVolumes: api.listVolumes, getMeta: api.getMeta }))
+vi.mock('../projects/api', async (orig) => ({ ...(await orig<typeof import('../projects/api')>()), listProjects: api.listProjects, getProject: api.getProject, projectsSummary: async () => [] }))
+vi.mock('../matrix/api', async (orig) => ({ ...(await orig<typeof import('../matrix/api')>()), getMeta: async () => ({ user_id: '@bot:hs', sync: { healthy: true, last_sync_at: null } }), listRooms: api.listRooms, getRoom: api.getRoom, listRules: async () => ({ allow: [], deny: [] }) }))
+vi.mock('../history/api', async (orig) => ({ ...(await orig<typeof import('../history/api')>()), listSessions: api.listSessions, getSession: api.getSession, listRecords: async () => ({ records: [], has_more_before: false, next_after_id: null }) }))
+vi.mock('../history/RetentionCard', () => ({ RetentionCard: () => null }))
+vi.mock('../matrix/PreamblePanel', () => ({ PreamblePanel: () => null }))
+vi.mock('../matrix/DefaultPreset', () => ({ DefaultPreset: () => null }))
+vi.mock('../matrix/RoomMessages', () => ({ RoomMessages: () => null }))
+vi.mock('../volumes/VolumeDetailDrawer', () => ({ VolumeDetailDrawer: (p: { volumeId: string }) => <p>{`open volume ${p.volumeId}`}</p> }))
+vi.mock('../webhooks/EndpointFormDialog', () => ({ EndpointFormDialog: (p: { open: boolean; mode: string; endpoint?: { id: number } }) => (p.open && p.mode === 'edit' ? <p>{`open endpoint ${p.endpoint?.id}`}</p> : null) }))
 // The open item's own panel is a stub naming it; those components have their own tests.
 vi.mock('../presets/PresetForm', () => ({ PresetForm: (p: { preset?: { id: string } }) => <p>{p.preset ? `open preset ${p.preset.id}` : 'new preset form'}</p> }))
 vi.mock('../vault/DetailPanel', () => ({ DetailPanel: (p: { entryId: string }) => <p>{`open entry ${p.entryId}`}</p> }))
@@ -36,6 +55,11 @@ const preset = { id: 'p1', name: 'Alpha', project: 'alpha', labels: [], spec: {}
 const entry = { id: 'e1', name: 'Token', description: '', labels: [], envs: [], version: 1 }
 const proposal = { id: 7, kind: 'preset', target_name: 'Alpha', proposer_slug: 'x', status: 'open', revision: 1, created_at: TS }
 const schedule = { id: 's1', name: 'Nightly', cron: '0 1 * * *', timezone: 'UTC', preset_id: 'p1', prompt: '', enabled: true, next_fires: [], last_run: null }
+const endpoint = { id: 3, suffix: 'gh', url: 'https://h/webhook/gh', type: 'github-pr', preset_id: 'p1', prompt_template: null, filters: { allow: [], deny: [] }, last_event_at: null, created_at: TS, credentials_rotated_at: null, auth_mode: 'basic', username: 'u' }
+const volume = { id: 'v1', name: 'data', projects: ['alpha'], size: '1Gi', storage_class: 'fast', state: 'Bound', state_reason: null, attachments: 0, mounted: 0, last_save_at: null }
+const project = { slug: 'alpha', name: 'Alpha Project', description: 'About', archived: false, created_at: TS, updated_at: TS, presets: 1, sessions: 1 }
+const room = { room_id: '!r1:hs', alias: null, name: 'Family', kind: 'dm', membership: 'join', encrypted: false, message_request: false, member_count: 2, access: { state: 'allowed', reason: 'rule', rule_id: 1 }, preset_id: 'p1', trigger: null, effective_preset_id: 'p1', effective_trigger: 'all', queued: 0, last_event_at: null, session: null, agents_may_initiate: false, anonymize_names: false, agent_aliases: [], agents_may_send_files: false, binding: null, pending: { allowed: true, denied_count: 0, denied_senders: [], invited: false, inviter: null, last_denied_at: null, message_request: false }, members: [] }
+const hist = { id: 1, session_id: 'h-1', slug: 'slug-1', preset_id: null, preset_name: 'Hist preset', created_by_service: null, created_by_session: null, created_at: TS, discarded_at: TS, record_counts: {}, bytes: 10, hits: null, matches: [], session: {}, agents: [] }
 const backup = { name: 'cache-a', protected: false, version_count: 1, referenced_by: [], current: null }
 
 // section, item id, the list's open button, the text the open item shows
@@ -45,7 +69,15 @@ const SECTIONS = [
   ['proposals', '7', /Alpha/, 'open proposal 7'],
   ['schedules', 's1', 'Show runs of Nightly', 'open runs s1'],
   ['backups', 'cache-a', 'Versions cache-a', 'open versions cache-a'],
+  ['webhooks', '3', 'Edit', 'open endpoint 3'],
+  ['volumes', 'v1', 'Details of data', 'open volume v1'],
+  ['projects', 'alpha', 'Edit', 'Edit alpha'],
+  ['chats', '!r1:hs', /Family/, '!r1:hs'],
+  ['history', 'h-1', /slug-1/, 'Preset: Hist preset'],
 ] as const
+
+// sections whose list rows are clickable rows, not buttons
+const ROW_SECTIONS = ['proposals', 'chats', 'history']
 
 function at(path: string) {
   const router = createMemoryRouter([{ path: '/settings/:section/*', element: <ProjectProvider><SettingsRoute /></ProjectProvider> }], { initialEntries: [path] })
@@ -54,7 +86,7 @@ function at(path: string) {
 }
 
 beforeAll(async () => {
-  const backends = ['orchestrator', 'vault', 'schedules'].map((id) => ({ id, label: id, basePath: `/${id}` }))
+  const backends = ['orchestrator', 'vault', 'schedules', 'webhooks', 'matrix', 'history', 'usage'].map((id) => ({ id, label: id, basePath: `/${id}` }))
   await loadConfig((async () => ({ ok: true, json: async () => ({ backends }) })) as unknown as typeof fetch)
   return resetConfig
 })
@@ -69,6 +101,24 @@ beforeEach(() => {
   })
   api.listSchedules.mockResolvedValue([schedule])
   api.listBackups.mockResolvedValue({ items: [backup], next_cursor: null })
+  api.listEndpoints.mockResolvedValue([endpoint])
+  api.getMeta.mockResolvedValue({ filter_fields: {}, caps: undefined })
+  api.listVolumes.mockResolvedValue([volume])
+  api.listProjects.mockResolvedValue([project])
+  api.getProject.mockImplementation(async (slug: string) => {
+    if (slug !== 'alpha') throw new ApiError(404, 'project_not_found', 'not found')
+    return project
+  })
+  api.listRooms.mockResolvedValue([room])
+  api.getRoom.mockImplementation(async (id: string) => {
+    if (id !== '!r1:hs') throw new ApiError(404, 'room_not_found', 'not found')
+    return room
+  })
+  api.listSessions.mockResolvedValue([hist])
+  api.getSession.mockImplementation(async (id: string) => {
+    if (id !== 'h-1') throw new ApiError(404, 'not_found', 'not found')
+    return hist
+  })
 })
 afterEach(cleanup)
 
@@ -85,9 +135,10 @@ describe.each(SECTIONS)('/settings/%s item route', (section, id, openLabel, show
 
   test('opening pushes the item path, Back returns to the list, ?project= is kept', async () => {
     const router = at(`/settings/${section}?project=alpha`)
-    fireEvent.click(await screen.findByRole(section === 'proposals' ? 'row' : 'button', { name: openLabel }))
+    if (section === 'history') fireEvent.click(await screen.findByRole('button', { name: 'Search' }))
+    fireEvent.click(await screen.findByRole(ROW_SECTIONS.includes(section) ? 'row' : 'button', { name: openLabel }))
     expect(await screen.findByText(shows)).toBeTruthy()
-    expect(router.state.location.pathname + router.state.location.search).toBe(`/settings/${section}/${id}?project=alpha`)
+    expect(router.state.location.pathname + router.state.location.search).toBe(`/settings/${section}/${encodeURIComponent(id)}?project=alpha`)
     await act(async () => router.navigate(-1))
     expect(router.state.location.pathname).toBe(`/settings/${section}`)
     await waitFor(() => expect(screen.queryByText(shows)).toBeNull())
@@ -136,8 +187,14 @@ describe('item route edge cases', () => {
     expect(screen.queryByTestId('not-found')).toBeNull()
   })
 
+  test('a schedule is not found when the preset index is empty under a project', async () => {
+    api.listPresets.mockResolvedValue([])
+    at('/settings/schedules/s1?project=alpha')
+    expect(await screen.findByTestId('not-found')).toBeTruthy()
+  })
+
   test('a path below a section without items is not found', async () => {
-    at('/settings/volumes/x')
+    at('/settings/usage/x')
     expect(await screen.findByTestId('not-found')).toBeTruthy()
   })
 })
