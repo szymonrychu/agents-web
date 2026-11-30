@@ -121,7 +121,7 @@ export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsList
     { key: 'rotated', label: 'Rotated', role: 'meta', render: (ep) => <DateTime iso={ep.credentials_rotated_at} /> },
   ]
 
-  if (missing && presetsLoaded) return <ItemNotFound onClose={close} />
+  if (missing && (project === null || presetsLoaded)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <FormError error={error as never} />

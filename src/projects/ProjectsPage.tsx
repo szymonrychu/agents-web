@@ -86,20 +86,21 @@ function ProjectDialog({ editing, onClose, onSaved }: { editing: Editing; onClos
   )
 }
 
-/** The edit dialog of the project in the URL, fetched by slug so an archived project opens too; not found for an unknown slug. */
-function OpenProject({ slug, onClose, onSaved }: { slug: string; onClose: () => void; onSaved: () => void }) {
-  const [state, setState] = useState<{ slug: string; project?: Project; missing?: boolean }>({ slug })
+type OpenState = { slug: string; project?: Project; missing?: boolean; error?: Error }
+
+/** The project in the URL, fetched by slug so an archived project opens too; missing for an unknown slug. */
+function useOpenProject(slug: string | undefined): OpenState | null {
+  const [state, setState] = useState<OpenState | null>(null)
   useEffect(() => {
+    if (!slug) return
     let live = true
     getProject(slug).then(
       (project) => live && setState({ slug, project }),
-      (e: unknown) => live && setState({ slug, missing: e instanceof ApiError && e.status === 404 }),
+      (e: unknown) => live && setState(e instanceof ApiError && e.status === 404 ? { slug, missing: true } : { slug, error: e instanceof Error ? e : new Error(String(e)) }),
     )
     return () => { live = false }
   }, [slug])
-  if (state.slug !== slug) return null
-  if (state.missing) return <ItemNotFound onClose={onClose} />
-  return state.project ? <ProjectDialog editing={{ mode: 'edit', project: state.project }} onClose={onClose} onSaved={onSaved} /> : null
+  return slug && state?.slug === slug ? state : null
 }
 
 export function ProjectsPage({ onBack }: { onBack: () => void }) {
@@ -115,6 +116,7 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
   const [archiving, setArchiving] = useState<Project | null>(null)
   const [room, setRoom] = useState<string | null>(null)
   const [actionError, setActionError] = useState<Error | null>(null)
+  const openProject = useOpenProject(itemId)
 
   const summaryOf = (slug: string) => board.data?.find((s) => s.project === slug)
   const queuedOf = (slug: string) => queues.data?.find((q) => q.project === slug)?.items.length ?? 0
@@ -169,6 +171,7 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
     { key: 'waiting', label: 'Waiting decisions', role: 'meta', align: 'right', render: (p) => count(summaryOf(p.slug)?.waiting_decisions) },
   ]
 
+  if (openProject?.missing) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Projects" onBack={onBack}>
@@ -176,6 +179,7 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
         <Button variant="contained" onClick={() => setCreating(true)}>New project</Button>
       </PageHeader>
       <FormError error={actionError} />
+      <FormError error={openProject?.error ?? null} />
       <FormError error={error} />
       <ResponsiveTable
         rows={data ?? []}
@@ -187,7 +191,7 @@ export function ProjectsPage({ onBack }: { onBack: () => void }) {
         below={(p) => (autostart && expanded === p.slug ? <SpecQueuePanel project={p.slug} /> : null)}
       />
       {creating && <ProjectDialog editing={{ mode: 'create' }} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); saved() }} />}
-      {itemId && <OpenProject slug={itemId} onClose={close} onSaved={() => { close(); saved() }} />}
+      {openProject?.project && <ProjectDialog editing={{ mode: 'edit', project: openProject.project }} onClose={close} onSaved={() => { close(); saved() }} />}
       {room && <ProjectRoom slug={room} onClose={() => setRoom(null)} />}
       <ConfirmDialog
         open={archiving !== null}

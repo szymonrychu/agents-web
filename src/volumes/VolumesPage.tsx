@@ -75,7 +75,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
           }}
         />
       )}
-      {itemId && <VolumeDetailDrawer volumeId={itemId} caps={caps} onClose={close} onChanged={reload} />}
+      {itemId && loaded && <VolumeDetailDrawer volumeId={itemId} caps={caps} onClose={close} onChanged={reload} />}
     </Box>
   )
 }

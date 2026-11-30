@@ -131,6 +131,9 @@ describe.each(SECTIONS)('/settings/%s item route', (section, id, openLabel, show
   test('an unknown id renders not found once loaded', async () => {
     at(`/settings/${section}/nope`)
     expect(await screen.findByTestId('not-found')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: openLabel })).toBeNull()
+    expect(screen.queryByRole('row', { name: openLabel })).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   test('opening pushes the item path, Back returns to the list, ?project= is kept', async () => {
