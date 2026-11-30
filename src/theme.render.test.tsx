@@ -20,7 +20,7 @@ const compact = (css: string) => css.replace(/\s*([:;{},])\s*/g, '$1')
 afterEach(cleanup)
 
 describe('no-zoom floor in emitted CSS', () => {
-  it('emits the gated 16 px rules for inputs, selects, editors and the terminal textarea', () => {
+  it('emits the gated 16 px rules for inputs, selects, and editors', () => {
     render(
       <ThemeProvider theme={theme}>
         <CssBaseline />
@@ -31,7 +31,7 @@ describe('no-zoom floor in emitted CSS', () => {
       </ThemeProvider>,
     )
     const css = compact(emittedCss())
-    expect(css).toMatch(/@media \(pointer:coarse\),\(hover:none\),\(max-width:899\.95px\)\{[^}]*\.xterm \.xterm-helper-textarea\{font-size:16px!important/)
+    expect(css).toMatch(/@media \(pointer:coarse\),\(hover:none\),\(max-width:899\.95px\)\{[^}]*\.cm-content\{font-size:16px!important/)
     expect(css).toContain('.cm-content')
     expect(css).toMatch(/max-width:899\.95px\)\{\.css-[\w-]*InputBase-root[\w-]*\{font-size:1rem;/)
   })

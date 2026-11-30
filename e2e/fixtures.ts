@@ -139,9 +139,7 @@ const cleanup: O['CleanupSettingsView'] = { defaults: policy, last_sweep: null, 
 /** The app reads only `usage` from /meta on the Usage screen. */
 const meta: Pick<O['Meta'], 'usage'> = { usage: { configured: true, quota_default_pct: 100 } }
 
-const fileListing = (sessionId: string): O['FileListing'] => ({ agent_id: `${sessionId}-a1`, entries: [], next_offset: null, path: '', root: '/workspace', session_id: sessionId })
 const noEvents: O['EventsPage'] = { events: [], has_more_before: false, next_after_id: null }
-const noTerminals: O['TerminalList'] = { terminals: [], unavailable_agents: [] }
 
 // ------------------------------------------------------------------- schedules
 
@@ -270,8 +268,6 @@ export const routes: Fixture[] = [
   get(`${O_}/sessions`, sessions),
   get(sessionPath('agents'), (url) => [agent(idOf(url))]),
   get(sessionPath('events'), noEvents),
-  get(sessionPath('files'), (url) => fileListing(idOf(url))),
-  get(sessionPath('terminals'), noTerminals),
   get(sessionPath('messages'), []),
   get(`${O_}/presets`, presets),
   get(`${O_}/projects`, projects),

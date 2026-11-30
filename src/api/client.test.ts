@@ -31,8 +31,6 @@ import {
   updatePreset,
   setPresetExtraProjects,
 } from './client';
-import { listFiles, readFile } from './files';
-import { listTerminals, terminalSocketUrl } from './terminals';
 import { loadConfig, resetConfig } from '../config/backends';
 import { eventStreamUrl, statusStreamUrl } from './client';
 
@@ -86,9 +84,6 @@ describe('client', () => {
     await scaleSession('s1', { replicas: 2 });
     await postCheck('s1', { command: 'true' });
     await listEvents('s1');
-    await listFiles('s1', 'src');
-    await readFile('s1', 'a.txt');
-    await listTerminals('s1');
     const calls = f.mock.calls as unknown as Array<[string, RequestInit]>;
     expect(calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
       'GET /api/v1/sessions',
@@ -104,9 +99,6 @@ describe('client', () => {
       'POST /api/v1/sessions/s1/scale',
       'POST /api/v1/sessions/s1/checks',
       'GET /api/v1/sessions/s1/events',
-      'GET /api/v1/sessions/s1/files?path=src',
-      'GET /api/v1/sessions/s1/files/content?path=a.txt',
-      'GET /api/v1/sessions/s1/terminals',
     ]);
     expect(eventStreamUrl('s1')).toBe('/api/v1/sessions/s1/events/stream');
     expect(calls.every(([url]) => !url.includes('/clusters'))).toBe(true);
@@ -159,12 +151,10 @@ describe('configured base path', () => {
     await loadConfig((async () => new Response(JSON.stringify(cfg))) as unknown as typeof fetch);
     const f = vi.fn(async () => new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', f);
-    vi.stubGlobal('location', { protocol: 'https:', host: 'ui.example' });
     await listPresets();
     expect((f.mock.calls as unknown as Array<[string]>)[0][0]).toBe('/orch/api/v1/presets');
     expect(eventStreamUrl('c1')).toBe('/orch/api/v1/sessions/c1/events/stream');
     expect(statusStreamUrl()).toBe('/orch/api/v1/stream');
-    expect(terminalSocketUrl('a1', 't1')).toBe('wss://ui.example/orch/api/v1/agents/a1/terminals/t1/attach');
   });
 });
 

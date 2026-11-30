@@ -133,7 +133,7 @@ describe('component overrides', () => {
   it('CssBaseline forces 16 px on every focusable text surface on touch and small viewports', () => {
     expect(comp.MuiCssBaseline.styleOverrides[TOUCH_OR_SMALL][NO_ZOOM_SELECTOR].fontSize).toBe('16px !important')
     for (const part of [
-      'textarea', 'select', '[contenteditable]', '.cm-editor', '.cm-content', '.xterm-helper-textarea',
+      'textarea', 'select', '[contenteditable]', '.cm-editor', '.cm-content',
       'input:not([type=checkbox])', ':not([type=radio])', ':not([type=range])', ':not([type=file])', ':not([type=hidden])',
     ]) {
       expect(NO_ZOOM_SELECTOR).toContain(part)
@@ -202,7 +202,7 @@ describe('exported constants', () => {
 })
 
 describe('terminalTheme', () => {
-  it('colours the xterm screen from the dashboard tokens and defines the 16 ANSI colours', () => {
+  it('colours the screen from the dashboard tokens and defines the 16 ANSI colours', () => {
     expect(terminalTheme.background).toBe(TOKENS.bgCanvas)
     expect(terminalTheme.foreground).toBe(TOKENS.textPrimary)
     const ansi = Object.entries(terminalTheme).filter(([k]) => !['background', 'foreground', 'cursor', 'cursorAccent', 'selectionBackground'].includes(k))
@@ -236,8 +236,7 @@ describe('44px touch targets on coarse pointers', () => {
     expect(so('MuiChip').root).not.toHaveProperty('minHeight')
   })
 
-  it('tree items and hover table rows reach 44px', () => {
-    expect(so('MuiTreeItem').content[COARSE].minHeight).toBe(44)
+  it('hover table rows reach 44px', () => {
     expect(so('MuiTableRow').hover[COARSE].height).toBe(44)
   })
 

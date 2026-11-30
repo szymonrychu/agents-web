@@ -209,50 +209,6 @@
       "count": 1
     }
   },
-  "src/files/FileTabs.test.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/files/FilesPanel.test.tsx": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
-  "src/files/FilesPanel.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/files/fileEvents.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/files/useFileTabs.test.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/files/useFileTabs.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/files/useFileTree.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/history/HistoryPage.test.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -621,29 +577,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/terminal/TerminalPanel.test.tsx": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/terminal/TerminalPanel.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/terminal/terminalSocket.test.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/terminal/terminalSocket.ts": {
     "max-lines-per-function": {
       "count": 1
     }

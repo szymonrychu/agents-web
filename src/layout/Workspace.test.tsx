@@ -32,7 +32,7 @@ function Slot({ name }: { name: string }) {
 function mount(sessionId = 'c1') {
   return render(
     <ThemeProvider theme={theme}>
-      <Workspace sessionId={sessionId} files={<Slot name="files" />} chat={<Slot name="chat" />} terminal={<Slot name="terminal" />} />
+      <Workspace sessionId={sessionId} progress={<Slot name="progress" />} chat={<Slot name="chat" />} />
     </ThemeProvider>,
   )
 }
@@ -57,41 +57,51 @@ afterEach(() => {
 describe('panelLayout', () => {
   test('defaults and the rules', () => {
     const l = startLayout()
-    expect(l.sizes).toEqual([25, 45, 30])
-    expect(DEFAULT_SIZES).toEqual([25, 45, 30])
+    expect(l.sizes).toEqual([30, 70])
+    expect(DEFAULT_SIZES).toEqual([30, 70])
     expect(l.collapsed.size).toBe(0)
-    const m = minimize(minimize(l, 'files'), 'chat')
-    expect([...m.collapsed]).toEqual(['files', 'chat'])
-    expect(minimize(m, 'terminal')).toBe(m)
+    const m = minimize(l, 'progress')
+    expect([...m.collapsed]).toEqual(['progress'])
+    expect(minimize(m, 'chat')).toBe(m)
     const x = maximize(l, 'chat')
-    expect([...x.collapsed].sort()).toEqual(['files', 'terminal'])
+    expect([...x.collapsed]).toEqual(['progress'])
     expect(restoreMaximized(x)).toEqual(l)
-    expect(restore(x, 'files').collapsed.has('files')).toBe(false)
-    expect(resize(l, [10, 10, 80]).sizes).toEqual([10, 10, 80])
+    expect(restore(x, 'progress').collapsed.has('progress')).toBe(false)
+    expect(resize(l, [10, 90]).sizes).toEqual([10, 90])
     expect(reset()).toEqual(l)
   })
 
-  test('serialise and parse round trip; invalid data falls back', () => {
-    const l = minimize(resize(startLayout(), [20, 50, 30]), 'files')
+  test('serialise and parse round trip; invalid data falls back, an old three-panel value is ignored', () => {
+    const l = minimize(resize(startLayout(), [20, 80]), 'progress')
     expect(parseLayout(JSON.parse(JSON.stringify(serialiseLayout(l))))).toEqual(l)
-    for (const bad of [null, 7, 'x', {}, { sizes: [1, 2], collapsed: [] }, { sizes: [25, 45, 'a'], collapsed: [] }, { sizes: [25, 45, 30], collapsed: ['files', 'chat', 'terminal'] }, { sizes: [25, 45, 30], collapsed: ['nope'] }, { sizes: [-1, 90, 11], collapsed: [] }]) {
+    for (const bad of [null, 7, 'x', {}, { sizes: [1], collapsed: [] }, { sizes: [30, 'a'], collapsed: [] }, { sizes: [30, 70], collapsed: ['progress', 'chat'] }, { sizes: [30, 70], collapsed: ['nope'] }, { sizes: [-1, 90], collapsed: [] }, { sizes: [25, 45, 30], collapsed: ['terminal'] }]) {
       expect(parseLayout(bad)).toEqual(startLayout())
     }
   })
 })
 
 describe('Workspace', () => {
-  test('renders three panels with headers and two separators', () => {
+  test('without a progress slot it is the chat alone', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <Workspace sessionId="c1" chat={<Slot name="chat" />} />
+      </ThemeProvider>,
+    )
+    expect(screen.getByTestId('slot-chat')).toBeTruthy()
+    expect(screen.queryAllByRole('separator')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Minimize Chat' })).toBeNull()
+  })
+
+  test('renders two panels with headers and one separator', () => {
     mount()
-    expect(screen.getAllByRole('separator')).toHaveLength(2)
-    for (const name of ['Files', 'Chat', 'Terminal']) {
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+    for (const name of ['Progress', 'Chat']) {
       expect(screen.getByRole('button', { name: `Minimize ${name}` })).toBeTruthy()
       expect(screen.getByRole('button', { name: `Maximize ${name}` })).toBeTruthy()
     }
-    expect(screen.getByTestId('slot-files')).toBeTruthy()
-    expect(grow('files')).toBe(25)
-    expect(grow('chat')).toBe(45)
-    expect(grow('terminal')).toBe(30)
+    expect(screen.getByTestId('slot-progress')).toBeTruthy()
+    expect(grow('progress')).toBe(30)
+    expect(grow('chat')).toBe(70)
   })
 
   test('divider keeps a 2px line but a 16px hit area on coarse pointers', () => {
@@ -104,83 +114,75 @@ describe('Workspace', () => {
 
   test('divider has a pixel flex-basis, not auto', () => {
     mount()
-    const seps = screen.getAllByRole('separator')
-    expect(seps).toHaveLength(2)
-    for (const sep of seps) expect((sep as HTMLElement).style.flexBasis).toMatch(/^\d+px$/)
+    for (const sep of screen.getAllByRole('separator')) expect((sep as HTMLElement).style.flexBasis).toMatch(/^\d+px$/)
   })
 
-  test('at_most_two_minimized', () => {
+  test('at_most_one_minimized', () => {
     mount()
-    click('Minimize Files')
-    click('Minimize Chat')
-    expect(strip('files')).toBeTruthy()
-    expect(strip('chat')).toBeTruthy()
-    const last = screen.getByRole('button', { name: 'Minimize Terminal' }) as HTMLButtonElement
+    click('Minimize Progress')
+    expect(strip('progress')).toBeTruthy()
+    const last = screen.getByRole('button', { name: 'Minimize Chat' }) as HTMLButtonElement
     expect(last.disabled).toBe(true)
     fireEvent.click(last)
-    expect(strip('terminal')).toBeNull()
-    expect(stored().collapsed.sort()).toEqual(['chat', 'files'])
+    expect(strip('chat')).toBeNull()
+    expect(stored().collapsed).toEqual(['progress'])
   })
 
   test('maximize_and_restore', () => {
     mount()
     click('Maximize Chat')
-    expect(strip('files')).toBeTruthy()
-    expect(strip('terminal')).toBeTruthy()
+    expect(strip('progress')).toBeTruthy()
     expect(strip('chat')).toBeNull()
-    expect(stored().collapsed.sort()).toEqual(['files', 'terminal'])
-    click('Restore Files')
-    expect(strip('files')).toBeNull()
-    expect(strip('terminal')).toBeTruthy()
-    click('Restore Terminal')
-    expect(strip('terminal')).toBeNull()
+    expect(stored().collapsed).toEqual(['progress'])
+    click('Restore Progress')
+    expect(strip('progress')).toBeNull()
     expect(stored().collapsed).toEqual([])
   })
 
   test('minimized_strip_has_name_and_restore', () => {
     mount()
-    click('Minimize Files')
-    const s = strip('files')!
-    expect(within(s).getByText('Files')).toBeTruthy()
-    expect(within(s).getByRole('button', { name: 'Restore Files' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Minimize Files' })).toBeNull()
-    expect(screen.getByTestId('files').getAttribute('data-collapsed')).toBe('true')
-    fireEvent.click(within(s).getByRole('button', { name: 'Restore Files' }))
-    expect(strip('files')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Minimize Files' })).toBeTruthy()
+    click('Minimize Progress')
+    const s = strip('progress')!
+    expect(within(s).getByText('Progress')).toBeTruthy()
+    expect(within(s).getByRole('button', { name: 'Restore Progress' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Minimize Progress' })).toBeNull()
+    expect(screen.getByTestId('progress').getAttribute('data-collapsed')).toBe('true')
+    fireEvent.click(within(s).getByRole('button', { name: 'Restore Progress' }))
+    expect(strip('progress')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Minimize Progress' })).toBeTruthy()
   })
 
   test('separator_double_click_resets', () => {
-    localStorage.setItem('orch:layout:c1', JSON.stringify({ sizes: [10, 60, 30], collapsed: ['terminal'] }))
+    localStorage.setItem('orch:layout:c1', JSON.stringify({ sizes: [10, 90], collapsed: ['progress'] }))
     mount()
-    expect(strip('terminal')).toBeTruthy()
+    expect(strip('progress')).toBeTruthy()
     fireEvent.doubleClick(screen.getAllByRole('separator')[0])
-    expect(strip('terminal')).toBeNull()
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([25, 45, 30])
-    expect(stored()).toEqual({ sizes: [25, 45, 30], collapsed: [], before: null })
+    expect(strip('progress')).toBeNull()
+    expect([grow('progress'), grow('chat')]).toEqual([30, 70])
+    expect(stored()).toEqual({ sizes: [30, 70], collapsed: [], before: null })
   })
 
   test('layout_persists_per_session', () => {
     const first = mount('c1')
-    click('Minimize Terminal')
-    expect(stored('c1').collapsed).toEqual(['terminal'])
+    click('Minimize Progress')
+    expect(stored('c1').collapsed).toEqual(['progress'])
     expect(localStorage.getItem('orch:layout:c2')).toBeNull()
     first.unmount()
     mount('c1')
-    expect(strip('terminal')).toBeTruthy()
+    expect(strip('progress')).toBeTruthy()
     cleanup()
     mount('c2')
-    expect(strip('terminal')).toBeNull()
+    expect(strip('progress')).toBeNull()
     expect(stored('c2').collapsed).toEqual([])
     cleanup()
     localStorage.setItem('orch:layout:c3', '{"sizes":"junk"')
     mount('c3')
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([25, 45, 30])
+    expect([grow('progress'), grow('chat')]).toEqual([30, 70])
     cleanup()
-    localStorage.setItem('orch:layout:c4', JSON.stringify({ sizes: [1, 2], collapsed: ['files', 'chat', 'terminal'] }))
+    localStorage.setItem('orch:layout:c4', JSON.stringify({ sizes: [25, 45, 30], collapsed: ['terminal'] }))
     mount('c4')
-    expect(strip('files')).toBeNull()
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([25, 45, 30])
+    expect(strip('progress')).toBeNull()
+    expect([grow('progress'), grow('chat')]).toEqual([30, 70])
   })
 
   test('iPhone landscape shows one panel at a time', () => {
@@ -190,74 +192,65 @@ describe('Workspace', () => {
     expect(screen.getByRole('group', { name: 'Panel' })).toBeTruthy()
   })
 
-  test('phone_three_way_switch', () => {
+  test('phone_two_way_switch', () => {
     setViewport(400)
     mount()
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
     const group = screen.getByRole('group', { name: 'Panel' })
-    const buttons = within(group).getAllByRole('button')
-    expect(buttons.map((b) => b.textContent)).toEqual(['Files', 'Chat', 'Terminal'])
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Progress', 'Chat'])
     expect(screen.getByRole('button', { name: 'Chat' }).getAttribute('aria-pressed')).toBe('true')
-    const visible = () => ['files', 'chat', 'terminal'].filter((n) => screen.getByTestId(`slot-${n}`).closest('[hidden]') === null)
+    const visible = () => ['progress', 'chat'].filter((n) => screen.getByTestId(`slot-${n}`).closest('[hidden]') === null)
     expect(visible()).toEqual(['chat'])
-    fireEvent.click(screen.getByRole('button', { name: 'Terminal' }))
-    expect(visible()).toEqual(['terminal'])
-    fireEvent.click(screen.getByRole('button', { name: 'Files' }))
-    expect(visible()).toEqual(['files'])
-    fireEvent.click(screen.getByRole('button', { name: 'Files' }))
-    expect(visible()).toEqual(['files'])
+    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
+    expect(visible()).toEqual(['progress'])
+    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
+    expect(visible()).toEqual(['progress'])
   })
 
   test('maximized_restore_returns_previous_layout', () => {
-    localStorage.setItem('orch:layout:c1', JSON.stringify({ sizes: [20, 50, 30], collapsed: ['terminal'] }))
+    localStorage.setItem('orch:layout:c1', JSON.stringify({ sizes: [20, 80], collapsed: [] }))
     mount()
-    const before = [grow('files'), grow('chat')]
+    const before = [grow('progress'), grow('chat')]
     expect(before[0]).toBe(20)
     click('Maximize Chat')
-    expect(strip('files')).toBeTruthy()
-    expect(strip('terminal')).toBeTruthy()
+    expect(strip('progress')).toBeTruthy()
     const chat = screen.getByTestId('chat')
     expect(within(chat).getAllByRole('button', { name: /^Restore/ })).toHaveLength(1)
     expect(within(chat).queryByRole('button', { name: 'Maximize Chat' })).toBeNull()
     fireEvent.click(within(chat).getByRole('button', { name: 'Restore Chat' }))
-    expect(strip('files')).toBeNull()
-    expect(strip('terminal')).toBeTruthy()
-    expect(stored()).toEqual({ sizes: [20, 50, 30], collapsed: ['terminal'], before: null })
-    expect([grow('files'), grow('chat')]).toEqual(before)
+    expect(strip('progress')).toBeNull()
+    expect(stored()).toEqual({ sizes: [20, 80], collapsed: [], before: null })
+    expect([grow('progress'), grow('chat')]).toEqual(before)
   })
 
   test('restore_minimized_to_previous_size', () => {
-    localStorage.setItem('orch:layout:c1', JSON.stringify({ sizes: [20, 50, 30], collapsed: [] }))
+    localStorage.setItem('orch:layout:c1', JSON.stringify({ sizes: [20, 80], collapsed: [] }))
     mount()
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([20, 50, 30])
-    click('Minimize Files')
-    expect(grow('files')).toBeLessThan(5)
-    click('Restore Files')
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([20, 50, 30])
-    expect(stored().sizes).toEqual([20, 50, 30])
+    expect([grow('progress'), grow('chat')]).toEqual([20, 80])
+    click('Minimize Progress')
+    expect(grow('progress')).toBeLessThan(5)
+    click('Restore Progress')
+    expect([grow('progress'), grow('chat')]).toEqual([20, 80])
+    expect(stored().sizes).toEqual([20, 80])
   })
 
   test('minimized_panel_stays_mounted', () => {
     mount()
-    click('Minimize Terminal')
-    click('Minimize Files')
-    for (const name of ['files', 'terminal']) {
-      const slot = screen.getByTestId(`slot-${name}`)
-      expect(slot.isConnected).toBe(true)
-      expect(slot.closest('[hidden]')).not.toBeNull()
-    }
+    click('Minimize Progress')
+    const slot = screen.getByTestId('slot-progress')
+    expect(slot.isConnected).toBe(true)
+    expect(slot.closest('[hidden]')).not.toBeNull()
     expect(unmounted).not.toHaveBeenCalled()
-    click('Restore Files')
-    expect(screen.getByTestId('slot-files').closest('[hidden]')).toBeNull()
+    click('Restore Progress')
+    expect(screen.getByTestId('slot-progress').closest('[hidden]')).toBeNull()
     expect(unmounted).not.toHaveBeenCalled()
   })
 
   test('keyboard_resize_adopts_and_persists_sizes', () => {
     mount()
-    const separator = screen.getAllByRole('separator')[0]
-    fireEvent.keyDown(separator, { key: 'ArrowRight' })
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([30, 40, 30])
-    expect(stored().sizes).toEqual([30, 40, 30])
+    fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight' })
+    expect([grow('progress'), grow('chat')]).toEqual([35, 65])
+    expect(stored().sizes).toEqual([35, 65])
     expect(stored().collapsed).toEqual([])
   })
 
@@ -266,19 +259,19 @@ describe('Workspace', () => {
     fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight' })
     first.unmount()
     mount()
-    expect([grow('files'), grow('chat'), grow('terminal')]).toEqual([30, 40, 30])
+    expect([grow('progress'), grow('chat')]).toEqual([35, 65])
   })
 
   test('drag_collapse_is_adopted_and_persisted', () => {
     mount()
     fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'Home' })
-    expect(strip('files')).toBeTruthy()
-    expect(stored().collapsed).toEqual(['files'])
+    expect(strip('progress')).toBeTruthy()
+    expect(stored().collapsed).toEqual(['progress'])
   })
 
   test('unmounting the workspace unmounts its slots', () => {
     const view = mount()
     act(() => view.unmount())
-    expect(unmounted).toHaveBeenCalledTimes(3)
+    expect(unmounted).toHaveBeenCalledTimes(2)
   })
 })
