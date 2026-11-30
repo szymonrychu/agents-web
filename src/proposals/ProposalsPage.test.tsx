@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,7 +13,7 @@ const api = vi.hoisted(() => ({ listProposals: vi.fn(), getProposal: vi.fn(), re
 vi.mock('./api', () => api)
 
 const NOW = Date.parse('2026-11-08T12:00:00Z')
-const mount = (onBack = () => {}) => render(<ThemeProvider theme={theme}><ProposalsPage onBack={onBack} /></ThemeProvider>)
+const mount = (onBack = () => {}) => render(<MemoryRouter initialEntries={['/settings/proposals']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={<ProposalsPage onBack={onBack} />} /></Routes></ThemeProvider></MemoryRouter>)
 
 beforeEach(() => {
   setViewport(1440)

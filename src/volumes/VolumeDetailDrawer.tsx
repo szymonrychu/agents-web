@@ -118,7 +118,7 @@ export function VolumeDetailDrawer({ volumeId, caps, onClose, onChanged }: Volum
           </Box>
           <Box component="section" aria-label="Backup versions">
             <Typography sx={{ fontWeight: 500 }}>Backup versions</Typography>
-            <Link component={RouterLink} to={withProject(backupsLink(vol.name))}>Open in Backups</Link>
+            {vol.versions.length > 0 && <Link component={RouterLink} to={withProject(backupsLink(vol.name))}>Open in Backups</Link>}
             {vol.versions.map((v) => (
               <Box key={v.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 <Typography variant="body2" sx={{ flexGrow: 1 }}><DateTime iso={v.created_at} /> {v.origin}{v.live ? ' (live)' : ''}{v.id === vol.current_version ? ' (current)' : ''}</Typography>

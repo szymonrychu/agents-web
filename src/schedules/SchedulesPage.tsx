@@ -7,6 +7,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { presetInProject } from '../projects/scope'
 import { useProject } from '../projects/ProjectContext'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
@@ -34,7 +35,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   const { data, error, refresh } = usePoll(listSchedules, POLL_MS, [])
   const presets = usePresetIndex()
   const { project } = useProject()
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const { itemId, open, close } = useItemRoute('schedules')
   const [runKeys, setRunKeys] = useState<Record<string, number>>({})
   const [focus, setFocus] = useState<{ scheduleId: string; runId: string } | null>(null)
   const [form, setForm] = useState<FormTarget>(null)
@@ -56,23 +57,20 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
     act(async () => {
       await runScheduleNow(s.id)
       setRunKeys((k) => ({ ...k, [s.id]: (k[s.id] ?? 0) + 1 }))
-      setExpanded((e) => new Set(e).add(s.id))
+      open(s.id)
     })
   const remove = () => {
     const target = deleting
     setDeleting(null)
-    if (target) void act(() => deleteSchedule(target.id))
+    if (!target) return
+    if (target.id === itemId) close()
+    void act(() => deleteSchedule(target.id))
   }
-  const toggleRuns = (id: string) =>
-    setExpanded((e) => {
-      const next = new Set(e)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
+  const toggleRuns = (id: string) => (id === itemId ? close() : open(id))
   const openSourceRun = (name: string, runId: string) => {
     const source = (data ?? []).find((s) => s.name === name)
     if (!source) return
-    setExpanded((e) => new Set(e).add(source.id))
+    open(source.id)
     setFocus({ scheduleId: source.id, runId })
   }
   const saved = () => {
@@ -81,9 +79,9 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   }
 
   const actions = (s: ScheduleView): RowAction[] => {
-    const open = expanded.has(s.id)
+    const shown = itemId === s.id
     return [
-      { label: open ? 'Hide runs' : 'Show runs', ariaLabel: `${open ? 'Hide' : 'Show'} runs of ${s.name}`, expanded: open, onClick: () => toggleRuns(s.id) },
+      { label: shown ? 'Hide runs' : 'Show runs', ariaLabel: `${shown ? 'Hide' : 'Show'} runs of ${s.name}`, expanded: shown, onClick: () => toggleRuns(s.id) },
       { label: 'Run now', ariaLabel: `Run ${s.name} now`, onClick: () => void runNow(s) },
       { label: 'Edit', ariaLabel: `Edit ${s.name}`, onClick: () => setForm(s) },
       { label: 'Delete', ariaLabel: `Delete ${s.name}`, color: 'error', onClick: () => setDeleting(s) },
@@ -101,6 +99,9 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   ]
 
   const schedules = (data ?? []).filter((s) => presetInProject(s.preset_id, presets, project))
+  // the project filter needs the preset index; judge only once it has loaded
+  const judged = data && (project === null || Object.keys(presets).length > 0)
+  if (itemId && judged && !schedules.some((s) => s.id === itemId)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Schedules" onBack={onBack}>
@@ -121,7 +122,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
           cardLabel={(s) => `Schedule ${s.name}`}
           actions={actions}
           below={(s) =>
-            expanded.has(s.id) ? (
+            itemId === s.id ? (
               <ScheduleRuns scheduleId={s.id} timezone={s.timezone} refreshKey={runKeys[s.id] ?? 0} onOpenSourceRun={openSourceRun} focusRunId={focus?.scheduleId === s.id ? focus.runId : undefined} />
             ) : null
           }

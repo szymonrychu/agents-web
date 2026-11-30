@@ -2,7 +2,7 @@
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { emittedCssFor } from '../test/emittedCss'
 import { setViewport } from '../test/viewport'
@@ -38,8 +38,14 @@ const version = (name: string, id: string, o: Partial<BackupVersionView> = {}): 
   id, name, size: 1024, digest: 'd', saved_at: '2026-10-29T12:00:00Z', origin: 'discard', state: o.current ? 'current' : 'superseded', current: false,
   session_slug: 'old-slug', created_by: 'x', referenced_by: [], protected: false, ...o,
 })
-const mount = (entry = '/') =>
-  render(<MemoryRouter initialEntries={[entry]}><ThemeProvider theme={theme}><BackupsPage onBack={() => {}} /></ThemeProvider></MemoryRouter>)
+const mount = (entry = '/settings/backups') =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <ThemeProvider theme={theme}>
+        <Routes><Route path="/settings/:section/*" element={<BackupsPage onBack={() => {}} />} /></Routes>
+      </ThemeProvider>
+    </MemoryRouter>,
+  )
 const rowOf = async (name: string) => (await screen.findByText(name)).closest('tr') as HTMLElement
 
 beforeEach(async () => {
@@ -122,11 +128,11 @@ describe('BackupsPage', () => {
     expect(within(within(table).getByText('current').closest('tr') as HTMLElement).queryByRole('button', { name: /Make current/ })).toBeNull()
     await userEvent.click(old.getByRole('button', { name: 'Make version team-b-v1 current' }))
     await waitFor(() => expect(api.copyBackup).toHaveBeenCalledWith({ source: 'team-b', sourceVersion: 'team-b-v1', target: 'team-b' }))
-    await waitFor(() => expect(api.listBackups).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.listBackups).toHaveBeenCalledTimes(3))
   })
 
-  test('filter from ?name=', async () => {
-    mount('/?name=team-b')
+  test('the name in the path narrows the list to it', async () => {
+    mount('/settings/backups/team-b')
     await screen.findByText('team-a')
     expect(api.listBackups).toHaveBeenCalledWith({ q: 'team-b' })
     expect((screen.getByLabelText('Filter by name') as HTMLInputElement).value).toBe('team-b')
@@ -171,7 +177,7 @@ describe('BackupsPage', () => {
     await userEvent.click(within(table).getByRole('button', { name: 'Delete version team-b-v1' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Delete version?' })).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(api.deleteVersion).toHaveBeenCalledWith('team-b', 'team-b-v1'))
-    await waitFor(() => expect(api.listBackups).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.listBackups).toHaveBeenCalledTimes(3))
   })
 
   test('Delete name is disabled for a protected name', async () => {

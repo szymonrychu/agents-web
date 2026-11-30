@@ -5,11 +5,11 @@ import Chip from '@mui/material/Chip'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { copyBackup, deleteName, deleteVersion, listBackups } from '../api/backups'
 import type { BackupNameView, BackupVersionView } from '../api/backups'
 import { ApiError } from '../api/client'
 import { formatAge, useNow } from '../chat/agentAge'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { PageHeader } from '../layout/PageHeader'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
@@ -34,14 +34,16 @@ type Deleting = { name: string } | { name: string; version: BackupVersionView }
 
 export function BackupsPage({ onBack }: BackupsPageProps) {
   const now = useNow()
-  // `?name=<name>` (linked from the sessions and presets screens) prefills the filter
-  const [params] = useSearchParams()
-  const [filter, setFilter] = useState(params.get('name') ?? '')
-  const [items, setItems] = useState<BackupNameView[] | null>(null)
+  // `/settings/backups/<name>` is the open name: the list narrows to it and its versions show.
+  const { itemId: openName, open, close } = useItemRoute('backups')
+  const [filter, setFilter] = useState('')
+  const query = openName ?? filter
+  // the rows come with the query they answer, so an open name is judged only against its own result
+  const [result, setResult] = useState<{ query: string; items: BackupNameView[] } | null>(null)
+  const items = result?.items ?? null
   const [cursor, setCursor] = useState<string | null>(null)
   const [notConfigured, setNotConfigured] = useState(false)
   const [error, setError] = useState<FormErrorValue>(null)
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [copying, setCopying] = useState<CopyTarget | null>(null)
   const [deleting, setDeleting] = useState<Deleting | null>(null)
   const [previewing, setPreviewing] = useState(false)
@@ -55,10 +57,10 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
   // the first page again whenever the filter or `generation` changes (mount, after a copy or a delete)
   useEffect(() => {
     let cancelled = false
-    listBackups({ q: filter || undefined }).then(
+    listBackups({ q: query || undefined }).then(
       (page) => {
         if (cancelled) return
-        setItems(page.items)
+        setResult({ query, items: page.items })
         setCursor(page.next_cursor)
       },
       (e: unknown) => !cancelled && fail(e),
@@ -66,13 +68,13 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
     return () => {
       cancelled = true
     }
-  }, [filter, generation, fail])
+  }, [query, generation, fail])
 
   const loadMore = async () => {
     setError(null)
     try {
-      const page = await listBackups({ q: filter || undefined, cursor })
-      setItems((prev) => [...(prev ?? []), ...page.items])
+      const page = await listBackups({ q: query || undefined, cursor })
+      setResult((prev) => ({ query, items: [...(prev?.items ?? []), ...page.items] }))
       setCursor(page.next_cursor)
     } catch (e) {
       fail(e)
@@ -81,12 +83,7 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
 
   const refresh = () => setGeneration((g) => g + 1)
 
-  const toggle = (name: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(name)) next.add(name)
-      return next
-    })
+  const toggle = (name: string) => (name === openName ? close() : open(name))
 
   // a copy into the same name makes an older version current
   const makeCurrent = async (name: string, v: BackupVersionView) => {
@@ -130,6 +127,7 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
     { key: 'referenced', label: 'Referenced by', role: 'meta', render: (b) => b.referenced_by.join(', ') || '-' },
   ]
 
+  if (openName && result?.query === openName && !result.items.some((b) => b.name === openName)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Backups" onBack={onBack}>
@@ -138,7 +136,7 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
       <FormError error={error} />
       {!notConfigured && <CleanupSettingsCard />}
       {!notConfigured && (
-        <TextField size="small" label="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} sx={{ maxWidth: 400 }} />
+        <TextField size="small" label="Filter by name" value={query} disabled={openName !== undefined} onChange={(e) => setFilter(e.target.value)} sx={{ maxWidth: 400 }} />
       )}
       {notConfigured ? (
         <Typography color="text.secondary">Backup storage is not configured on this orchestrator</Typography>
@@ -153,12 +151,12 @@ export function BackupsPage({ onBack }: BackupsPageProps) {
             ariaLabel="Backups"
             cardLabel={(b) => `Backup ${b.name}`}
             actions={(b) => [
-              { label: 'Versions', ariaLabel: `Versions ${b.name}`, expanded: expanded.has(b.name), onClick: () => toggle(b.name) },
+              { label: 'Versions', ariaLabel: `Versions ${b.name}`, expanded: b.name === openName, onClick: () => toggle(b.name) },
               { label: 'Copy to...', ariaLabel: `Copy ${b.name} to`, onClick: () => setCopying({ source: b.name }) },
               { label: 'Delete', ariaLabel: `Delete ${b.name}`, color: 'error', disabled: b.protected, onClick: () => setDeleting({ name: b.name }) },
             ]}
             below={(b) =>
-              expanded.has(b.name) && (
+              b.name === openName && (
                 <VersionsPanel
                   key={`${b.name}-${generation}`}
                   name={b.name}

@@ -6,6 +6,7 @@ import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { PageHeader } from '../layout/PageHeader'
 import { FormError } from '../triggers'
 import { listEntries } from './api'
@@ -21,10 +22,14 @@ type Dialog =
   | { kind: 'create'; init?: EntryInit }
   | { kind: 'edit' | 'rotate' | 'delete'; entry: EntryView }
 
-const matches = (e: EntryView, text: string) => {
+const matches = (e: EntryView, text: string, label: string) => {
   const t = text.toLowerCase()
+  if (label !== '' && !e.labels.includes(label)) return false
   return t === '' || [e.name, e.description, ...e.labels, ...e.envs.map((v) => v.env)].some((s) => s.toLowerCase().includes(t))
 }
+
+/** An open detail id that the loaded list does not have. */
+const detailMissing = (id: string | undefined, loaded: boolean, entries: EntryView[]) => id !== undefined && loaded && !entries.some((e) => e.id === id)
 
 export function VaultPage({ onBack }: { onBack: () => void }) {
   const [entries, setEntries] = useState<EntryView[]>([])
@@ -33,7 +38,7 @@ export function VaultPage({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<unknown>()
   const [loaded, setLoaded] = useState(false)
   const [dialog, setDialog] = useState<Dialog>()
-  const [detailId, setDetailId] = useState<string>()
+  const { itemId: detailId, open: openDetail, close: closeDetail } = useItemRoute('vault')
 
   const [tick, setTick] = useState(0)
   const reload = () => setTick((t) => t + 1)
@@ -57,13 +62,15 @@ export function VaultPage({ onBack }: { onBack: () => void }) {
   }, [tick])
 
   const allLabels = useMemo(() => [...new Set(entries.flatMap((e) => e.labels))].sort(), [entries])
-  const shown = entries.filter((e) => matches(e, text) && (label === '' || e.labels.includes(label)))
+  const shown = entries.filter((e) => matches(e, text, label))
   const done = () => {
     setDialog(undefined)
     reload()
   }
 
-  return (
+  return detailMissing(detailId, loaded && !error, entries) ? (
+    <ItemNotFound onClose={closeDetail} />
+  ) : (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Vault" onBack={onBack}>
         <Button variant="contained" onClick={() => setDialog({ kind: 'create' })}>New entry</Button>
@@ -86,7 +93,7 @@ export function VaultPage({ onBack }: { onBack: () => void }) {
         </TextField>
       </Box>
       <FormError error={error instanceof Error ? error : undefined} />
-      {detailId && <DetailPanel key={detailId} entryId={detailId} refresh={tick} onClose={() => setDetailId(undefined)} />}
+      {detailId && <DetailPanel key={detailId} entryId={detailId} refresh={tick} onClose={closeDetail} />}
       {loaded && !error && shown.length === 0 && <Typography color="text.secondary">No entries.</Typography>}
       {shown.map((e) => (
         <Paper key={e.id} variant="outlined" component="article" aria-label={`Entry ${e.name}`} sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -107,7 +114,7 @@ export function VaultPage({ onBack }: { onBack: () => void }) {
             ))}
           </Box>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            <Button size="small" onClick={() => setDetailId(e.id)}>Details</Button>
+            <Button size="small" onClick={() => openDetail(e.id)}>Details</Button>
             <Button size="small" onClick={() => setDialog({ kind: 'edit', entry: e })}>Edit</Button>
             {e.envs.some((v) => v.protected) && <Button size="small" onClick={() => setDialog({ kind: 'rotate', entry: e })}>Rotate</Button>}
             <Button size="small" onClick={() => setDialog({ kind: 'create', init: duplicateInit(e) })}>Duplicate as new</Button>
@@ -115,19 +122,30 @@ export function VaultPage({ onBack }: { onBack: () => void }) {
           </Box>
         </Paper>
       ))}
-      {dialog?.kind === 'create' && <EntryDialog init={dialog.init} onClose={() => setDialog(undefined)} onCreated={done} />}
-      {dialog?.kind === 'edit' && <EditDialog entry={dialog.entry} onClose={() => setDialog(undefined)} onSaved={done} />}
-      {dialog?.kind === 'rotate' && <RotateDialog entry={dialog.entry} onClose={() => setDialog(undefined)} onRotated={done} />}
-      {dialog?.kind === 'delete' && (
-        <DeleteDialog
-          entry={dialog.entry}
-          onClose={() => setDialog(undefined)}
-          onDeleted={() => {
-            if (detailId === dialog.entry.id) setDetailId(undefined)
-            done()
-          }}
-        />
-      )}
+      <VaultDialogs dialog={dialog} onClose={() => setDialog(undefined)} onDone={done} onDeleted={(id) => id === detailId && closeDetail()} />
     </Box>
   )
+}
+
+function VaultDialogs({ dialog, onClose, onDone, onDeleted }: { dialog: Dialog | undefined; onClose: () => void; onDone: () => void; onDeleted: (id: string) => void }) {
+  if (!dialog) return null
+  switch (dialog.kind) {
+    case 'create':
+      return <EntryDialog init={dialog.init} onClose={onClose} onCreated={onDone} />
+    case 'edit':
+      return <EditDialog entry={dialog.entry} onClose={onClose} onSaved={onDone} />
+    case 'rotate':
+      return <RotateDialog entry={dialog.entry} onClose={onClose} onRotated={onDone} />
+    case 'delete':
+      return (
+        <DeleteDialog
+          entry={dialog.entry}
+          onClose={onClose}
+          onDeleted={() => {
+            onDeleted(dialog.entry.id)
+            onDone()
+          }}
+        />
+      )
+  }
 }
