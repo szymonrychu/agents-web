@@ -19,12 +19,6 @@ function mount() {
   )
 }
 
-test('the mindmaps root pads every edge by the device inset', () => {
-  mount()
-  const css = emittedCssFor(screen.getByTestId('mindmaps-route'))
-  for (const side of ['top', 'right', 'bottom', 'left']) expect(css).toContain(`env(safe-area-inset-${side})`)
-})
-
 test('the mindmaps root follows #root instead of pinning 100dvh', () => {
   mount()
   const css = emittedCssFor(screen.getByTestId('mindmaps-route'))

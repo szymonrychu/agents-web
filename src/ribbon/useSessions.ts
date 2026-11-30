@@ -1,4 +1,4 @@
-/** Hand-rolled session store for the top bar: initial REST load, live /api/v1/stream deltas, selected session id. */
+/** Hand-rolled session store for the top bar: initial REST load and live /api/v1/stream deltas. The URL selects. */
 import { useCallback, useEffect, useMemo, useReducer } from 'react'
 import { listAgents, listSessions, statusStreamUrl } from '../api/client'
 import type { AgentView, SessionView } from '../api/client'
@@ -16,7 +16,6 @@ export interface SessionEntry {
 
 export interface SessionsState {
   sessions: Record<string, SessionEntry>
-  selectedId: string | null
   loaded: boolean
   error: string | null
 }
@@ -25,19 +24,13 @@ export type SessionsAction =
   | StatusEvent
   | { type: 'loaded'; entries: SessionEntry[] }
   | { type: 'failed'; message: string }
-  | { type: 'select'; id: string | null }
   | { type: 'dismiss'; id: string }
 
-export const initialState: SessionsState = { sessions: {}, selectedId: null, loaded: false, error: null }
+export const initialState: SessionsState = { sessions: {}, loaded: false, error: null }
 
 const byId = (agents: AgentView[]): Record<string, AgentView> => Object.fromEntries(agents.map((a) => [a.id, a]))
 const toRecord = (entries: { session: SessionView; agents: AgentView[] }[]): Record<string, SessionEntry> =>
   Object.fromEntries(entries.map((e) => [e.session.id, { session: e.session, agents: byId(e.agents) }]))
-
-/** The selection survives only while its session exists. */
-function keepSelection(state: SessionsState, sessions: Record<string, SessionEntry>): string | null {
-  return state.selectedId !== null && state.selectedId in sessions ? state.selectedId : null
-}
 
 export function sessionsReducer(state: SessionsState, action: SessionsAction): SessionsState {
   switch (action.type) {
@@ -45,14 +38,14 @@ export function sessionsReducer(state: SessionsState, action: SessionsAction): S
       // The stream may already have delivered fresher data: only fill in what it has not.
       const loaded = toRecord(action.entries.map((e) => ({ session: e.session, agents: Object.values(e.agents) })))
       const sessions = state.loaded ? state.sessions : { ...loaded, ...state.sessions }
-      return { ...state, sessions, loaded: true, error: null, selectedId: keepSelection(state, sessions) }
+      return { ...state, sessions, loaded: true, error: null }
     }
     case 'failed':
       return { ...state, error: action.message, loaded: true }
     case 'snapshot': {
       const kept = Object.fromEntries(Object.entries(state.sessions).filter(([, e]) => e.discarded))
       const sessions = { ...kept, ...toRecord(action.sessions) }
-      return { ...state, sessions, loaded: true, error: null, selectedId: keepSelection(state, sessions) }
+      return { ...state, sessions, loaded: true, error: null }
     }
     case 'session_status': {
       const prev = state.sessions[action.session.id]
@@ -85,10 +78,8 @@ export function sessionsReducer(state: SessionsState, action: SessionsAction): S
     case 'dismiss': {
       const sessions = { ...state.sessions }
       delete sessions[action.id]
-      return { ...state, sessions, selectedId: keepSelection(state, sessions) }
+      return { ...state, sessions }
     }
-    case 'select':
-      return { ...state, selectedId: action.id }
   }
 }
 
@@ -134,9 +125,9 @@ export function useSessions(project: string | null = null) {
     return { ...state, sessions }
   }, [state, project])
 
-  const select = useCallback((id: string | null) => dispatch({ type: 'select', id }), [])
   const dismiss = useCallback((id: string) => dispatch({ type: 'dismiss', id }), [])
   /** Applies a session returned by a REST call without waiting for the stream. */
   const update = useCallback((session: SessionView) => dispatch({ type: 'session_status', session }), [])
-  return { state: visible, sessions: sortedSessions(visible), select, dismiss, update }
+  /** `all` is every session the stream delivered, for resolving a session the URL names whatever the project. */
+  return { state: visible, all: state, sessions: sortedSessions(visible), dismiss, update }
 }

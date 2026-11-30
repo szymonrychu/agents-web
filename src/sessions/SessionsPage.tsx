@@ -20,8 +20,9 @@ import { MoveProjectDialog } from './MoveProjectDialog'
 import { NewSessionDialog } from './NewSessionDialog'
 
 export interface SessionsPageProps {
-  onBack: () => void
-  /** Selects the session and returns to its workspace. */
+  /** Absent where the list is the section itself (`/sessions`). */
+  onBack?: () => void
+  /** Opens the session's workspace. */
   onOpen: (sessionId: string) => void
 }
 

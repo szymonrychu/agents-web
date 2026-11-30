@@ -55,7 +55,7 @@ describe('task detail', () => {
     mountTasks('/tasks/T-1')
     await screen.findByText('First task')
     expect(screen.getByText('Do it')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'agent-x' }).getAttribute('href')).toBe('/?session=s1')
+    expect(screen.getByRole('link', { name: 'agent-x' }).getAttribute('href')).toBe('/sessions/s1')
     expect(screen.getByText('hello there')).toBeTruthy()
     expect(screen.getByText(/created/)).toBeTruthy()
   })

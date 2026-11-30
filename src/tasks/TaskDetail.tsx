@@ -22,6 +22,7 @@ import { DecisionCard } from './DecisionCard'
 import { MindmapLinksPanel } from './MindmapLinksPanel'
 import { TodoList } from './TodoList'
 import { useTaskStream } from './useTaskStream'
+import { sessionPath } from '../sessions/paths'
 
 const POLL_MS = 10000
 
@@ -194,7 +195,7 @@ export function TaskDetail({ taskKey }: { taskKey: string }) {
         {task.waiting_sessions.length === 0 && <Typography color="text.secondary">No session is waiting</Typography>}
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
           {task.waiting_sessions.map((w) => (
-            <Link key={w.session_id} component={RouterLink} to={`/?session=${encodeURIComponent(w.session_id)}`}>{w.slug ?? w.session_id}</Link>
+            <Link key={w.session_id} component={RouterLink} to={sessionPath(w.session_id)}>{w.slug ?? w.session_id}</Link>
           ))}
         </Box>
       </Section>

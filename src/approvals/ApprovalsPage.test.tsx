@@ -38,6 +38,7 @@ test('groups open approvals by asker', async () => {
   expect(screen.getByText('gamma (1)')).toBeTruthy()
   expect(api.listApprovals).toHaveBeenCalledWith({ status: 'open' })
   expect(screen.getAllByRole('link', { name: 'Task one' })[0].getAttribute('href')).toBe('/tasks/T-1')
+  expect(screen.getByRole('link', { name: 'Open D-3' }).getAttribute('href')).toBe('/approvals/3')
 })
 
 test('Go selected sends only the checked ids', async () => {

@@ -7,14 +7,6 @@
       "count": 1
     }
   },
-  "src/App.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/api/backups.test.ts": {
     "max-lines-per-function": {
       "count": 1

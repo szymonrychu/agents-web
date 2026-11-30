@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AgentView, SessionView, Meta, PresetView } from './api/client'
@@ -73,6 +73,18 @@ function mount(path = '/') {
     </ThemeProvider>,
   )
 }
+
+/** Mounts App under a memory router the test can read and drive (Back, Forward). */
+function mountRouter(path: string) {
+  const router = createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })
+  render(
+    <ThemeProvider theme={theme}>
+      <RouterProvider router={router} />
+    </ThemeProvider>,
+  )
+  return router
+}
+const where = (router: ReturnType<typeof mountRouter>) => router.state.location.pathname + router.state.location.search
 
 const tabs = () => screen.getAllByRole('tab')
 const selectedTab = () => tabs().find((t) => t.getAttribute('aria-selected') === 'true')
@@ -183,7 +195,7 @@ describe('App', () => {
   test('default_selection_does_not_jump_when_pins_change', async () => {
     const gamma = { ...session('c3', 'gamma'), spec: { session_messaging: true } } as SessionView
     api.listSessions.mockResolvedValue([session('c2', 'beta'), session('c1', 'alpha'), gamma])
-    mount()
+    mount('/sessions/alpha')
     await waitFor(() => expect(tabs()).toHaveLength(3))
     expect(selectedTab()?.textContent).toContain('alpha')
     emit('session_status', { session: { ...gamma, last_user_message_at: '2026-05-01T10:00:00Z' } })
@@ -228,7 +240,7 @@ describe('App', () => {
 
     test('preview_closes_after_last_answer', async () => {
       tasksApi.answerDecision.mockResolvedValue({})
-      mount()
+      mount('/sessions/alpha')
       await waitFor(() => expect(names()).toEqual(['zulu', 'beta', 'alpha', 'gamma']))
       await waitFor(() => expect(selectedTab()).toBeTruthy())
       const selected = selectedTab()?.textContent
@@ -247,7 +259,7 @@ describe('App', () => {
   })
 
   test('top_bar_replaces_ribbon', async () => {
-    mount()
+    mount('/sessions/alpha')
     await waitFor(() => expect(tabs()).toHaveLength(2))
     expect(tabs().map((t) => t.textContent)).toEqual(['alpha2/340%', 'beta1/110%'])
     expect(within(tabs()[0]).getByRole('img', { name: 'state working' })).toBeTruthy()
@@ -262,7 +274,7 @@ describe('App', () => {
   })
 
   test('only_active_session_workspace_mounted', async () => {
-    mount()
+    mount('/sessions/alpha')
     await waitFor(() => expect(tabs()).toHaveLength(2))
     const workspaces = () => screen.queryAllByTestId('workspace').map((w) => w.getAttribute('data-session'))
     expect(workspaces()).toEqual(['c1'])
@@ -276,7 +288,7 @@ describe('App', () => {
 
   test('top_bar_on_phone_layout', async () => {
     setViewport(400)
-    mount()
+    mount('/sessions/alpha')
     // On a phone the session tabs give way to one current-session button (S-55 step 6).
     expect(await screen.findByRole('button', { name: 'Switch session, current alpha' })).toBeTruthy()
     expect(screen.queryByRole('tab')).toBeNull()
@@ -285,39 +297,30 @@ describe('App', () => {
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
-  test('first_tab_selected_by_default', async () => {
-    mount()
-    await waitFor(() => expect(tabs()).toHaveLength(2))
-    expect(selectedTab()?.textContent).toContain('alpha')
-    fireEvent.click(tabs()[1])
-    expect(selectedTab()?.textContent).toContain('beta')
-    expect(within(screen.getByRole('main')).getByRole('heading', { name: 'beta' })).toBeTruthy()
+  test('dismissing the open discarded session returns to the list', async () => {
+    const router = mountRouter('/sessions/beta')
+    await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
     emit('session_removed', { session_id: 'c2' })
     // A removed session stays as a discarded tab until it is dismissed.
     await waitFor(() => expect(within(tabs()[1]).getByRole('img', { name: 'state discarded' })).toBeTruthy())
-    expect(tabs()).toHaveLength(2)
     expect(await screen.findByText('Session beta was discarded')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss beta' }))
     await waitFor(() => expect(tabs()).toHaveLength(1))
-    expect(selectedTab()?.textContent).toContain('alpha')
-    expect(within(screen.getByRole('main')).getByRole('heading', { name: 'alpha' })).toBeTruthy()
-    emit('session_removed', { session_id: 'c1' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss alpha' }))
-    expect(await screen.findByText('No sessions yet')).toBeTruthy()
-    emit('session_status', { session: session('c0', 'aaa') })
-    await waitFor(() => expect(selectedTab()?.textContent).toContain('aaa'))
+    expect(where(router)).toBe('/sessions')
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(selectedTab()).toBeUndefined()
   })
 
   test('empty_state_keeps_new_session_button', async () => {
     api.listSessions.mockResolvedValue([])
     mount()
     expect(await screen.findByText('No sessions yet')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'New session' })).toBeTruthy()
   })
 
   test('list_error_is_shown', async () => {
     api.listSessions.mockRejectedValue(new Error('boom'))
-    mount()
+    mount('/sessions/alpha')
     expect((await screen.findByRole('alert')).textContent).toContain('boom')
     expect(screen.queryByText('No sessions yet')).toBeNull()
   })
@@ -398,7 +401,7 @@ describe('App', () => {
   })
 
   test('presets_from_settings_menu', async () => {
-    mount()
+    mount('/sessions/alpha')
     await waitFor(() => expect(tabs()).toHaveLength(2))
     const main = screen.getByRole('main')
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
@@ -423,7 +426,7 @@ describe('App', () => {
   })
 
   test('create_and_discard_from_top_bar', { timeout: 15000 }, async () => {
-    mount()
+    mount('/sessions/alpha')
     await waitFor(() => expect(tabs()).toHaveLength(2))
     fireEvent.click(screen.getByRole('button', { name: 'New session' }))
     expect(await screen.findByRole('combobox', { name: 'Preset' })).toBeTruthy()
@@ -450,6 +453,21 @@ describe('App', () => {
     expect(await screen.findByLabelText('Type the slug to confirm')).toBeTruthy()
   })
 
+  test('a created session opens its page at once, without a not-found flash before the stream delivers it', async () => {
+    const router = mountRouter('/sessions/alpha')
+    await waitFor(() => expect(tabs()).toHaveLength(2))
+    const created = { ...session('c5', 'zeta'), preset_id: 'p-default', preset_name: 'Default' }
+    api.createSession.mockResolvedValue(created)
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    fireEvent.change(await screen.findByLabelText('Slug'), { target: { value: 'zeta' } })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Preset' }).textContent).toBe('Default'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(screen.queryByLabelText('Slug')).toBeNull())
+    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'zeta' })).toBeTruthy()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+    expect(where(router)).toBe('/sessions/zeta')
+  })
+
   test('restart_from_top_bar_confirms_and_posts', async () => {
     api.restartSession.mockResolvedValue({ command_ids: [1] })
     mount()
@@ -470,27 +488,59 @@ describe('App', () => {
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull()
     expect(screen.queryByRole('button', { name: /edit/i })).toBeNull()
   })
-  test('deep link /tasks/T-5 renders the task route', () => {
+})
+
+describe('section routes', () => {
+  test('a section page renders under the top bar', async () => {
     mount('/tasks/T-5')
     expect(screen.getByTestId('task-route').getAttribute('data-key')).toBe('T-5')
-    expect(screen.queryByRole('tab')).toBeNull()
+    await waitFor(() => expect(tabs()).toHaveLength(2))
+    expect(selectedTab()).toBeUndefined()
   })
 
-  test('root path still renders the sessions shell', async () => {
-    mount('/')
-    await waitFor(() => expect(tabs()).toHaveLength(2))
-    expect(screen.queryByTestId('task-route')).toBeNull()
+  test('/ redirects to the sessions list in place, keeping ?project=', async () => {
+    const router = mountRouter('/?project=default')
+    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'Sessions' })).toBeTruthy()
+    expect(where(router)).toBe('/sessions?project=default')
+    expect(router.state.historyAction).toBe('REPLACE')
   })
 
-  test('/?session=<id> selects that session', async () => {
-    mount('/?session=c2')
+  test.each(['/sessions/beta', '/sessions/c2'])('%s opens that session by slug or id', async (path) => {
+    mount(path)
+    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'beta' })).toBeTruthy()
+    expect(selectedTab()?.textContent).toContain('beta')
+  })
+
+  test.each(['/sessions/nope', '/nowhere', '/tasks/x/y'])('%s renders not found', async (path) => {
+    mount(path)
     await waitFor(() => expect(tabs()).toHaveLength(2))
+    expect(screen.getByTestId('not-found')).toBeTruthy()
+  })
+
+  test('a path opens a live session outside the selected project', async () => {
+    api.listSessions.mockResolvedValue([{ ...session('c1', 'alpha'), project: 'other' }, { ...session('c2', 'beta'), project: 'default' }])
+    mount('/sessions/alpha?project=default')
+    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })).toBeTruthy()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
+  test('an unknown session renders not found when the sessions failed to load', async () => {
+    api.listSessions.mockRejectedValue(new Error('boom'))
+    mount('/sessions/nope')
+    expect(await screen.findByTestId('not-found')).toBeTruthy()
+  })
+
+  test('selecting sessions pushes history; Back and Forward walk them, keeping ?project=', async () => {
+    const router = mountRouter('/sessions/alpha?project=default&view=x')
+    await waitFor(() => expect(selectedTab()?.textContent).toContain('alpha'))
+    fireEvent.click(tabs()[1])
     await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
-  })
-
-  test('unknown /tasks/x/y shows not found', () => {
-    mount('/tasks/x/y')
-    expect(screen.getByTestId('tasks-not-found')).toBeTruthy()
+    expect(where(router)).toBe('/sessions/beta?project=default')
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(selectedTab()?.textContent).toContain('alpha'))
+    await act(() => router.navigate(1))
+    await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
+    expect(within(screen.getByRole('main')).getByRole('heading', { name: 'beta' })).toBeTruthy()
   })
 })
 

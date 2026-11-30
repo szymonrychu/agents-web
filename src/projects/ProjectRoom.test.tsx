@@ -31,7 +31,7 @@ describe('ProjectRoom', () => {
     const texts = screen.getAllByText(/^text \d$/).map((e) => e.textContent)
     expect(texts).toEqual(['text 1', 'text 2', 'text 3'])
     expect(api.listProjectMessages).toHaveBeenCalledWith('alpha', { limit: 50 })
-    expect(screen.getByRole('link', { name: 'hive-1' }).getAttribute('href')).toBe('/?session=00000000-0000-0000-0000-000000000001')
+    expect(screen.getByRole('link', { name: 'hive-1' }).getAttribute('href')).toBe('/sessions/00000000-0000-0000-0000-000000000001')
   })
 
   test('older button loads previous page', async () => {

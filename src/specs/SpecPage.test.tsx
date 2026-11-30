@@ -64,7 +64,7 @@ describe('spec page', () => {
     api.getSpec.mockResolvedValue(full({ starts: [{ id: 1, ordinal: 1, status: 'handled', mode: 'started', project: 'default', position: null, hold_reason: null, slug: 'impl-1', session_id: 's-3', error: null, created_at: '2026-11-14T10:00:00Z', updated_at: '2026-11-14T10:00:00Z' }] }))
     mountSpecs('/specs/S-1')
     const link = await screen.findByRole('link', { name: 'Started session impl-1' })
-    expect(link.getAttribute('href')).toBe('/?session=s-3')
+    expect(link.getAttribute('href')).toBe('/sessions/s-3')
   })
 
   test('Approve patches the status with the spec version', async () => {

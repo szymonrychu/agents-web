@@ -21,13 +21,13 @@ describe('StartState', () => {
   test('nudged links to the owner session', () => {
     mount([start({ status: 'handled', mode: 'nudged', session_id: 's-9' })])
     const link = screen.getByRole('link', { name: 'Messaged owner session' })
-    expect(link.getAttribute('href')).toBe('/?session=s-9')
+    expect(link.getAttribute('href')).toBe('/sessions/s-9')
   })
 
   test('started links to the new session', () => {
     mount([start({ status: 'handled', mode: 'started', slug: 'impl-1', session_id: 's-3' })])
     const link = screen.getByRole('link', { name: 'Started session impl-1' })
-    expect(link.getAttribute('href')).toBe('/?session=s-3')
+    expect(link.getAttribute('href')).toBe('/sessions/s-3')
   })
 
   test('queued shows position, project and the hold reason text', () => {

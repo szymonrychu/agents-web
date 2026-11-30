@@ -12,7 +12,6 @@ describe('sessions reducer discarded entries', () => {
     const next = sessionsReducer(base, { type: 'session_removed', sessionId: 'c1' })
     expect(next.sessions.c1.discarded).toBe(true)
     expect(next.sessions.c1.agents.a0).toBeDefined()
-    expect(next.selectedId).toBe(base.selectedId)
     expect(sortedSessions(next)).toHaveLength(2)
   })
 
@@ -20,13 +19,10 @@ describe('sessions reducer discarded entries', () => {
     expect(sessionsReducer(base, { type: 'session_removed', sessionId: 'zz' })).toBe(base)
   })
 
-  test('dismiss drops the entry and its selection', () => {
-    let st = sessionsReducer(base, { type: 'select', id: 'c1' })
-    st = sessionsReducer(st, { type: 'session_removed', sessionId: 'c1' })
-    expect(st.selectedId).toBe('c1')
+  test('dismiss drops the entry', () => {
+    let st = sessionsReducer(base, { type: 'session_removed', sessionId: 'c1' })
     st = sessionsReducer(st, { type: 'dismiss', id: 'c1' })
     expect(st.sessions.c1).toBeUndefined()
-    expect(st.selectedId).toBeNull()
   })
 
   test('a snapshot keeps discarded entries the server no longer lists', () => {
