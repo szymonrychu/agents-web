@@ -59,9 +59,52 @@ describe('SpecProgressPanel', () => {
     api.listTasks.mockResolvedValue({ items: [task({ status: 'in_progress' }), task({ key: 'T-3', status: 'open', spec: 'S-1' })], next_cursor: null })
     mount()
     const panel = await screen.findByText('No spec in progress')
-    expect(panel.closest('[aria-disabled="true"]')).not.toBeNull()
-    expect(api.listTasks).toHaveBeenCalledWith({ session: 'sess-a', status: 'active' })
+    expect(panel.closest('[role="group"][aria-disabled="true"]')).not.toBeNull()
+    expect(api.listTasks).toHaveBeenCalledWith({ session: 'sess-a', status: 'active', cursor: undefined })
     expect(api.getSpec).not.toHaveBeenCalled()
+  })
+
+  test('follows the session task pages so an in_progress task on a later page is found', async () => {
+    api.listTasks.mockImplementation(async (q: { spec?: string; cursor?: string }) => {
+      if (q.spec) return { items: specTasks, next_cursor: null }
+      return q.cursor ? { items: working, next_cursor: null } : { items: [task({ key: 'T-0', status: 'open' })], next_cursor: 'c2' }
+    })
+    mount()
+    expect(await screen.findByRole('link', { name: /S-2 Progress panel/ })).toBeTruthy()
+    expect(api.listTasks).toHaveBeenCalledWith({ session: 'sess-a', status: 'active', cursor: 'c2' })
+  })
+
+})
+
+describe('SpecProgressPanel session and errors', () => {
+  test('drops the previous session spec at once when the session changes', async () => {
+    const ui = (id: string) => (
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <SpecProgressPanel sessionId={id} />
+        </MemoryRouter>
+      </ThemeProvider>
+    )
+    const { rerender } = render(ui('sess-a'))
+    expect(await screen.findByRole('link', { name: /S-2 Progress panel/ })).toBeTruthy()
+    api.listTasks.mockReturnValue(new Promise(() => {}))
+    rerender(ui('sess-b'))
+    expect(screen.queryByRole('link', { name: /S-2 Progress panel/ })).toBeNull()
+    expect(screen.getByText('No spec in progress')).toBeTruthy()
+  })
+
+  test('keeps the data and shows a stale hint when a later poll fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mount()
+      await screen.findByRole('link', { name: /S-2 Progress panel/ })
+      api.listTasks.mockRejectedValue(new Error('boom'))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await screen.findByText('Progress unavailable: boom')).toBeTruthy()
+      expect(screen.getByRole('link', { name: /S-2 Progress panel/ })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('shows the spec of the latest in_progress task with its tasks and steps as links and marks the current step', async () => {

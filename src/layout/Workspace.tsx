@@ -98,7 +98,7 @@ function PanelFrame({ name, layout, onLayout, children }: PanelFrameProps) {
 function Phone({ slots }: { slots: Record<PanelName, ReactNode> }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <Box sx={{ flexShrink: 0 }}>{slots.progress}</Box>
+      <Box sx={{ flexShrink: 0, maxHeight: '40vh', overflow: 'auto' }}>{slots.progress}</Box>
       <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>{slots.chat}</Box>
     </Box>
   )

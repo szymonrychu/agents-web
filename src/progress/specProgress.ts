@@ -1,6 +1,6 @@
 /** Loads what a session is doing on a spec: the spec of its in_progress task(s), the spec's tasks (any agent, plan steps excluded) and its plan steps. */
 import { getSpec, listSteps, type Spec, type Step } from '../specs/api'
-import { listTasks, type Task } from '../tasks/api'
+import { listTasks, type ListQuery, type Task } from '../tasks/api'
 
 export interface SpecProgress {
   spec: Spec
@@ -28,24 +28,28 @@ export function doneTotal({ tasks, steps }: Pick<SpecProgress, 'tasks' | 'steps'
   return { done: counted.filter((i) => i.status === 'done').length, total: counted.length }
 }
 
-/** Every task of the spec, all statuses, following the pages. */
-async function listSpecTasks(key: string): Promise<Task[]> {
+/** Upper bound on pages followed per list, so a runaway cursor cannot loop forever. */
+const MAX_PAGES = 20
+
+/** Every task matching the query, following next_cursor up to MAX_PAGES pages. */
+async function listAllTasks(query: Omit<ListQuery, 'cursor'>): Promise<Task[]> {
   const items: Task[] = []
   let cursor: string | undefined
-  do {
-    const page = await listTasks({ spec: key, status: 'all', cursor })
-    items.push(...page.items)
-    cursor = page.next_cursor ?? undefined
-  } while (cursor)
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await listTasks({ ...query, cursor })
+    items.push(...res.items)
+    cursor = res.next_cursor ?? undefined
+    if (!cursor) break
+  }
   return items
 }
 
 /** The session's spec progress, or null when no in_progress task of the session is on a spec. */
 export async function loadSpecProgress(sessionId: string): Promise<SpecProgress | null> {
-  const mine = await listTasks({ session: sessionId, status: 'active' })
-  const key = sessionSpecKey(mine.items)
+  const mine = await listAllTasks({ session: sessionId, status: 'active' })
+  const key = sessionSpecKey(mine)
   if (key === null) return null
-  const [spec, tasks, steps] = await Promise.all([getSpec(key), listSpecTasks(key), listSteps(key)])
+  const [spec, tasks, steps] = await Promise.all([getSpec(key), listAllTasks({ spec: key, status: 'all' }), listSteps(key)])
   const stepKeys = new Set(steps.items.map((s) => s.key))
   return { spec, tasks: tasks.filter((t) => t.step === null && !stepKeys.has(t.key)), steps: steps.items }
 }

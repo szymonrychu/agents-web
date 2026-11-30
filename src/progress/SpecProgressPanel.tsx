@@ -82,7 +82,7 @@ function Details({ progress }: { progress: SpecProgress }) {
   )
 }
 
-function PhoneStrip({ progress }: { progress: SpecProgress }) {
+function PhoneStrip({ progress, stale }: { progress: SpecProgress; stale?: string }) {
   const [open, setOpen] = useState(false)
   const { done, total } = doneTotal(progress)
   return (
@@ -90,6 +90,7 @@ function PhoneStrip({ progress }: { progress: SpecProgress }) {
       <Button fullWidth aria-expanded={open} onClick={() => setOpen(!open)} endIcon={open ? <ExpandLess /> : <ExpandMore />} sx={{ justifyContent: 'space-between' }}>
         {`${progress.spec.key} ${done}/${total} done`}
       </Button>
+      {stale && <Typography variant="caption" color="text.secondary" sx={{ px: 2 }}>{stale}</Typography>}
       <Collapse in={open} unmountOnExit>
         <Details progress={progress} />
       </Collapse>
@@ -103,16 +104,29 @@ function PhoneStrip({ progress }: { progress: SpecProgress }) {
  * @param sessionId - the session whose tasks (assigned, created or asked by it) are looked up on the taskboard.
  */
 export function SpecProgressPanel({ sessionId }: { sessionId: string }) {
+  // Keyed by session so one session's spec never shows under another while the next one loads.
+  return <SessionProgress key={sessionId} sessionId={sessionId} />
+}
+
+function SessionProgress({ sessionId }: { sessionId: string }) {
   const phone = useLayout() === 'phone'
   const { data, error, refresh } = usePoll(() => loadSpecProgress(sessionId), POLL_MS, [sessionId])
   useTaskStream(() => void refresh())
   useSpecStream(() => void refresh())
-  if (phone) return data ? <PhoneStrip progress={data} /> : null
-  if (data) return <Details progress={data} />
+  const unavailable = error ? `Progress unavailable: ${error.message}` : undefined
+  if (phone) return data ? <PhoneStrip progress={data} stale={unavailable} /> : null
+  if (data) {
+    return (
+      <>
+        {unavailable && <Typography variant="caption" color="text.secondary" sx={{ px: 2 }}>{unavailable}</Typography>}
+        <Details progress={data} />
+      </>
+    )
+  }
   return (
-    <Box aria-disabled="true" sx={{ p: 2, opacity: 0.5 }}>
+    <Box role="group" aria-label="Spec progress" aria-disabled="true" sx={{ p: 2, opacity: 0.5 }}>
       <Typography color="text.secondary">No spec in progress</Typography>
-      {error && <Typography variant="caption" color="text.secondary">{`Progress unavailable: ${error.message}`}</Typography>}
+      {unavailable && <Typography variant="caption" color="text.secondary">{unavailable}</Typography>}
     </Box>
   )
 }
