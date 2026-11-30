@@ -28,8 +28,12 @@ const SECTIONS: Section[] = [
     name: 'sessions',
     list: '/sessions',
     item: '/sessions/alpha-session',
-    open: (page) => page.getByRole('button', { name: 'Open alpha-session' }).click(),
-    onList: (page) => expect(page.getByRole('button', { name: 'Open alpha-session' })).toBeVisible(),
+    // Phone layout: rows are cards whose actions sit behind a menu button.
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Actions for Session alpha-session' }).click()
+      await page.getByRole('menuitem', { name: 'Open alpha-session' }).click()
+    },
+    onList: (page) => expect(page.getByRole('button', { name: 'Actions for Session alpha-session' })).toBeVisible(),
     onItem: (page) => expect(page.getByTestId('workspace')).toHaveAttribute('data-session', 's1'),
     unknown: '/sessions/nope',
     onUnknown: notFound,
@@ -50,7 +54,11 @@ const SECTIONS: Section[] = [
     item: '/approvals/1',
     open: (page) => page.getByRole('link', { name: 'Open D-1' }).click(),
     onList: (page) => expect(page.getByTestId('approvals-route')).toBeVisible(),
-    onItem: (page) => expect(page.getByRole('heading', { name: 'D-1' })).toBeVisible(),
+    onItem: async (page) => {
+      await expect(page.getByRole('heading', { name: 'D-1' })).toBeVisible()
+      // The heading renders before the lookup resolves; the question only appears once the approval is found.
+      await expect(page.getByText('Ship the phone layout?')).toBeVisible()
+    },
     unknown: '/approvals/99',
     onUnknown: notFound,
   },
@@ -79,6 +87,7 @@ for (const s of SECTIONS) {
     test('deep link shows the item', async ({ page }) => {
       await page.goto(s.item)
       await s.onItem(page)
+      await page.waitForLoadState('networkidle')
       expect(unmatched, `requests without a fixture:\n${unmatched.join('\n')}`).toEqual([])
     })
 
