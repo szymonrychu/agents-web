@@ -82,6 +82,8 @@ export interface FormValues {
   /** Usage quota ceilings in percent (1 to 100); empty uses the orchestrator default. */
   quotaFiveHour: string
   quotaSevenDay: string
+  /** Weekly soft limit in percent (1 to 100, below the hard one when both are set); empty means no soft limit. */
+  quotaSevenDaySoft: string
   /** Trigger events for the same item go to the agent still running for it. */
   reuseRunningAgent: boolean
   /** Superleader: the session's leader can message the leaders of all sessions; the spec carries it only when on. */
@@ -149,7 +151,7 @@ export const RUNAWAY_FIELDS = [
 
 
 /** What the user set: a spec key, with the four resource fields counting as one `resources` key. */
-export type SetKey = 'replicas' | 'maxReplicas' | 'static' | 'model' | 'effort' | 'peers' | 'workdir' | 'pvcSize' | 'env' | 'anyMcp' | 'anyMcpSources' | 'initScripts' | 'startPrompt' | 'maxAttempts' | 'autoCompact' | 'resources' | 'hookUrl' | 'image' | WrapperField | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | (typeof RUNAWAY_FIELDS)[number]['field'] | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile'
+export type SetKey = 'replicas' | 'maxReplicas' | 'static' | 'model' | 'effort' | 'peers' | 'workdir' | 'pvcSize' | 'env' | 'anyMcp' | 'anyMcpSources' | 'initScripts' | 'startPrompt' | 'maxAttempts' | 'autoCompact' | 'resources' | 'hookUrl' | 'image' | WrapperField | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | 'quotaSevenDaySoft' | (typeof RUNAWAY_FIELDS)[number]['field'] | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile'
 
 /** Form values together with the fields that are set (the ones a save writes to the preset). */
 export interface FormState {
@@ -174,7 +176,7 @@ export function blankValues(meta: Meta | null): FormValues {
     maxAttempts: d ? String(d.max_attempts) : '', autoCompact: d ? String(d.auto_compact_pct) : '',
     cpuRequest: d?.resources.requests.cpu ?? '', cpuLimit: d?.resources.limits.cpu ?? '',
     memRequest: d?.resources.requests.memory ?? '', memLimit: d?.resources.limits.memory ?? '', hookUrl: '', image: '',
-    autocloseAfter: '', inactivityReminder: '', inactivityClose: '', quotaFiveHour: '', quotaSevenDay: '', reuseRunningAgent: false, sessionMessaging: false, kubeClusterAccess: false, kubeNamespaceAccess: [], docker: false, dockerStorage: '', dockerCpu: '', dockerMemory: '', compactIdle: '', compactInstructions: '', compactMinTokens: '', systemAppend: '', restartPrompt: '', turnStall: '', maxRestarts: '', turnMax: '',
+    autocloseAfter: '', inactivityReminder: '', inactivityClose: '', quotaFiveHour: '', quotaSevenDay: '', quotaSevenDaySoft: '', reuseRunningAgent: false, sessionMessaging: false, kubeClusterAccess: false, kubeNamespaceAccess: [], docker: false, dockerStorage: '', dockerCpu: '', dockerMemory: '', compactIdle: '', compactInstructions: '', compactMinTokens: '', systemAppend: '', restartPrompt: '', turnStall: '', maxRestarts: '', turnMax: '',
     agentCommands: [], permAllow: '', permDeny: '', permissionMode: '', hooks: '', mcpServers: '', plugins: '', managedSettings: '', runawayMaxTurnsPerTask: '', runawayMaxTokensPerTask: '', runawayMaxStopContinuations: '', runawayMaxAgentSpawns: '', runawayToolFailureRepeats: '', runawayMaxConcurrentSubagents: '', runawayMaxSubagentSpawnDepth: '',
     volumes: [], handoffProfile: '',
   }
@@ -199,7 +201,7 @@ export function stateFromPreset(meta: Meta | null, name: string, spec: Partial<S
     values[field] = stored
     setKeys.add(key)
   }
-  const num = (key: SetKey, field: 'replicas' | 'maxReplicas' | 'maxAttempts' | 'autoCompact' | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | (typeof RUNAWAY_FIELDS)[number]['field'], stored: number | null | undefined) => {
+  const num = (key: SetKey, field: 'replicas' | 'maxReplicas' | 'maxAttempts' | 'autoCompact' | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | 'quotaSevenDaySoft' | (typeof RUNAWAY_FIELDS)[number]['field'], stored: number | null | undefined) => {
     if (stored === null || stored === undefined) return
     values[field] = String(stored)
     setKeys.add(key)
@@ -251,6 +253,7 @@ export function stateFromPreset(meta: Meta | null, name: string, spec: Partial<S
   num('inactivityClose', 'inactivityClose', spec.inactivity?.close_seconds)
   num('quotaFiveHour', 'quotaFiveHour', spec.usage_quota?.five_hour_pct)
   num('quotaSevenDay', 'quotaSevenDay', spec.usage_quota?.seven_day_pct)
+  num('quotaSevenDaySoft', 'quotaSevenDaySoft', spec.usage_quota?.seven_day_soft_pct)
   if (spec.reuse_running_agent !== null && spec.reuse_running_agent !== undefined) {
     values.reuseRunningAgent = spec.reuse_running_agent
     setKeys.add('reuseRunningAgent')
@@ -444,6 +447,10 @@ export function validate(v: FormValues, meta: Meta | null): FormErrors {
   }
   e.quotaFiveHour = v.quotaFiveHour.trim() === '' ? undefined : intIn(v.quotaFiveHour, 1, 100, QUOTA_FIELD_LABELS.five_hour)
   e.quotaSevenDay = v.quotaSevenDay.trim() === '' ? undefined : intIn(v.quotaSevenDay, 1, 100, QUOTA_FIELD_LABELS.seven_day)
+  e.quotaSevenDaySoft = v.quotaSevenDaySoft.trim() === '' ? undefined : intIn(v.quotaSevenDaySoft, 1, 100, QUOTA_FIELD_LABELS.seven_day_soft)
+  if (e.quotaSevenDaySoft === undefined && e.quotaSevenDay === undefined && v.quotaSevenDaySoft.trim() !== '' && v.quotaSevenDay.trim() !== '' && Number(v.quotaSevenDaySoft) >= Number(v.quotaSevenDay)) {
+    e.quotaSevenDaySoft = `${QUOTA_FIELD_LABELS.seven_day_soft} must be below ${QUOTA_FIELD_LABELS.seven_day}`
+  }
   for (const { field, label } of RUNAWAY_FIELDS) e[field] = v[field].trim() === '' ? undefined : intIn(v[field], 0, Number.MAX_SAFE_INTEGER, label)
   e.compactMinTokens = v.compactMinTokens.trim() === '' ? undefined : intIn(v.compactMinTokens, 0, Number.MAX_SAFE_INTEGER, 'Min context tokens')
   e.maxRestarts = v.maxRestarts.trim() === '' ? undefined : intIn(v.maxRestarts, 0, 10, 'Max restarts')
@@ -489,7 +496,7 @@ const OWNED_PATHS: Record<SetKey, string[]> = {
   env: ['env'], anyMcp: ['any_mcp_config'], anyMcpSources: ['any_mcp_sources'], initScripts: ['init_scripts'], startPrompt: ['start_prompt'], maxAttempts: ['max_attempts'],
   autoCompact: ['auto_compact_pct'], resources: ['resources.requests.cpu', 'resources.requests.memory', 'resources.limits.cpu', 'resources.limits.memory'],
   hookUrl: ['discard_hook_url'], image: ['image'], autocloseAfter: ['autoclose_after_seconds'], inactivityReminder: ['inactivity.reminder_seconds'], inactivityClose: ['inactivity.close_seconds'],
-  quotaFiveHour: ['usage_quota.five_hour_pct'], quotaSevenDay: ['usage_quota.seven_day_pct'], reuseRunningAgent: ['reuse_running_agent'], sessionMessaging: ['session_messaging'],
+  quotaFiveHour: ['usage_quota.five_hour_pct'], quotaSevenDay: ['usage_quota.seven_day_pct'], quotaSevenDaySoft: ['usage_quota.seven_day_soft_pct'], reuseRunningAgent: ['reuse_running_agent'], sessionMessaging: ['session_messaging'],
   kubeClusterAccess: ['kube_cluster_access'], kubeNamespaceAccess: ['kube_namespace_access'], docker: ['docker', 'docker_storage', 'docker_cpu', 'docker_memory'], volumes: ['volumes'], handoffProfile: ['handoff_profile'],
   compactIdle: ['wrapper.auto_compact.idle_seconds'], compactInstructions: ['wrapper.auto_compact.instructions'], compactMinTokens: ['wrapper.auto_compact.min_context_tokens'],
   systemAppend: ['wrapper.system_append'], restartPrompt: ['wrapper.restart_continue_prompt'], turnStall: ['wrapper.turn_stall_seconds'], maxRestarts: ['wrapper.max_restarts'],
@@ -584,9 +591,11 @@ function sparsePresetSpec(v: FormValues, setKeys: ReadonlySet<SetKey>): Partial<
   if (Object.keys(inactivity).length > 0) spec.inactivity = inactivity
   const fiveHour = setKeys.has('quotaFiveHour') ? int(v.quotaFiveHour) : undefined
   const sevenDay = setKeys.has('quotaSevenDay') ? int(v.quotaSevenDay) : undefined
+  const sevenDaySoft = setKeys.has('quotaSevenDaySoft') ? int(v.quotaSevenDaySoft) : undefined
   const quota = {
     ...(fiveHour !== undefined && { five_hour_pct: fiveHour }),
     ...(sevenDay !== undefined && { seven_day_pct: sevenDay }),
+    ...(sevenDaySoft !== undefined && { seven_day_soft_pct: sevenDaySoft }),
   }
   if (Object.keys(quota).length > 0) spec.usage_quota = quota
   const runaway: Record<string, number> = {}

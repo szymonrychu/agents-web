@@ -525,6 +525,7 @@ function FormBody({ preset, copyOf, onClose, onSaved, onChanged }: Omit<PresetFo
             <Box sx={{ display: 'flex', gap: 1, flexDirection: { xs: 'column', sm: 'row' } }}>
               {text('quotaFiveHour', QUOTA_FIELD_LABELS.five_hour)}
               {text('quotaSevenDay', QUOTA_FIELD_LABELS.seven_day)}
+              {text('quotaSevenDaySoft', QUOTA_FIELD_LABELS.seven_day_soft)}
             </Box>
             <FormHelperText>{`Starting or growing a session is refused at or above this percent of the window, 1 to 100${meta?.usage.configured ? '' : ', when the usage gate is configured'}`}</FormHelperText>
             {meta && <FormHelperText>{`Empty uses the default (${meta.usage.quota_default_pct}%)`}</FormHelperText>}

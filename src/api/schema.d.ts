@@ -1259,11 +1259,32 @@ export interface paths {
          * Scale Session
          * @description Set spec.replicas of a manageable session in place; the caller's own session is refused
          *     (422 `own_session`). A scale-up inside the credential refuse margin is 409
-         *     `credential_expiring`, over the usage quota 409 `usage_quota`: those checks read
+         *     `credential_expiring`, over the usage quota 409 `usage_quota`, at the weekly soft limit 409
+         *     `usage_soft_quota`: those checks read
          *     on its own connection and fails open, like the main port's, so it runs between a short
          *     read of the target and the transaction (never while a connection is held). No kube call.
          */
         post: operations["scale_session_agent_v1_admin_sessions__slug__scale_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/v1/admin/sessions/{slug}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Usage
+         * @description The token usage of any session, rolled up from its stored usage events (S-100).
+         */
+        get: operations["session_usage_agent_v1_admin_sessions__slug__usage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1314,8 +1335,10 @@ export interface paths {
         /**
          * Get Usage
          * @description The account's five_hour and seven_day windows, read-only, from the same cached
-         *     `UsageSource` the usage gate reads. An unconfigured or unreachable usage service answers
-         *     200 with `available` false and null windows: the gate allows then, and so does this.
+         *     `UsageSource` the usage gate reads, and `sessions`: the effective weekly limits and
+         *     `usage_state` of the sessions the caller may list. An unconfigured or unreachable usage
+         *     service answers 200 with `available` false and null windows: the gate allows then, and so
+         *     does this.
          */
         get: operations["get_usage_agent_v1_admin_usage_get"];
         put?: never;
@@ -2054,7 +2077,8 @@ export interface paths {
         /**
          * Scale the caller's session (leader only)
          * @description A scale-up inside the credential refuse margin is refused 409 `credential_expiring`, over
-         *     the usage quota 409 `usage_quota`, but only for the leader: a non-leader is always answered
+         *     the usage quota 409 `usage_quota`, at the weekly soft limit 409 `usage_soft_quota`, but only
+         *     for the leader: a non-leader is always answered
          *     403 `not_leader`.
          */
         post: operations["scale_agent_v1_scale_post"];
@@ -2091,7 +2115,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sessions the caller may message (superleaders, own projects; all for a superleader) */
+        /**
+         * Sessions the caller may message (superleaders, own projects; all for a superleader)
+         * @description Every other active session for a superleader (`is_superleader`: a member pod of its
+         *     session reads its own projects, decision 919), else those of the caller's projects plus
+         *     every superleader session.
+         */
         get: operations["sessions_list_agent_v1_sessions_get"];
         put?: never;
         post?: never;
@@ -2930,8 +2959,9 @@ export interface paths {
         post?: never;
         /**
          * Cancel Session Close
-         * @description Cancel a pending self-close request; 200 even when none is pending, 409 once the
-         *     session is flipped to deleting.
+         * @description Cancel a pending close request (Keep session); 200 even when none is pending, 409
+         *     `session_deleting` once the session is flipped to deleting, 409 `usage_hard_limit` while the
+         *     session is at the weekly usage hard limit (its usage close is not cancellable).
          */
         delete: operations["cancel_session_close_api_v1_sessions__session_id__close_delete"];
         options?: never;
@@ -3234,7 +3264,8 @@ export interface paths {
         /**
          * Scale Session
          * @description Set spec.replicas in place (no caller agent: the public route has no leader check).
-         *     A scale-up over the usage quota is refused 409 `usage_quota`.
+         *     A scale-up over the usage quota is refused 409 `usage_quota`, at the weekly soft limit
+         *     409 `usage_soft_quota`.
          */
         post: operations["scale_session_api_v1_sessions__session_id__scale_post"];
         delete?: never;
@@ -4650,7 +4681,7 @@ export interface components {
             /** Next Attempt At */
             next_attempt_at: string | null;
             /** Notice */
-            notice?: ("inactivity_reminder" | "inactivity_close" | "handover" | "proposal" | "project_grant" | "handoff_notice" | "handoff_request" | "handoff_return" | "autoclose" | "runaway_parked" | "handoff_nudge" | "handoff_escalation") | null;
+            notice?: ("inactivity_reminder" | "inactivity_close" | "handover" | "proposal" | "project_grant" | "handoff_notice" | "handoff_request" | "handoff_return" | "autoclose" | "runaway_parked" | "handoff_nudge" | "handoff_escalation" | "usage_soft" | "usage_hard" | "usage_lifted") | null;
             /**
              * Session Id
              * Format: uuid
@@ -5393,6 +5424,62 @@ export interface components {
              */
             session_id: string;
         };
+        /** SessionAgentSummary */
+        SessionAgentSummary: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Type */
+            agent_type: string;
+            /** Cache Creation Input Tokens */
+            cache_creation_input_tokens: number;
+            /** Cache Read Input Tokens */
+            cache_read_input_tokens: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Messages */
+            messages: number;
+            /** Minutes */
+            minutes: number;
+            /** Models */
+            models: string[];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Pod */
+            pod: string;
+            /** Turns */
+            turns: number;
+        };
+        /** SessionAgentUsage */
+        SessionAgentUsage: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Type */
+            agent_type: string;
+            /** Cache Creation Input Tokens */
+            cache_creation_input_tokens: number;
+            /** Cache Read Input Tokens */
+            cache_read_input_tokens: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Messages */
+            messages: number;
+            /** Model */
+            model: string;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Pod */
+            pod: string;
+        };
         /**
          * SessionBackup
          * @description What a discard would save now; each flag is true only when that save would really run.
@@ -5717,13 +5804,59 @@ export interface components {
              */
             state: "working" | "waiting" | "booting" | "error" | "deleting";
         };
+        /** SessionTotalUsage */
+        SessionTotalUsage: {
+            /** Cache Creation Input Tokens */
+            cache_creation_input_tokens: number;
+            /** Cache Read Input Tokens */
+            cache_read_input_tokens: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Messages */
+            messages: number;
+            /** Minutes */
+            minutes: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Turns */
+            turns: number;
+        };
+        /** SessionTurnUsage */
+        SessionTurnUsage: {
+            /** Cache Creation Input Tokens */
+            cache_creation_input_tokens: number;
+            /** Cache Read Input Tokens */
+            cache_read_input_tokens: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Turn Id */
+            turn_id: string | null;
+        };
+        /**
+         * SessionUsageView
+         * @description Token usage of one session rolled up from its usage events: per (pod, subagent, model),
+         *     per (pod, subagent) over its models, per turn (attributed by the pod's turn time window,
+         *     null before the first turn) and the total. `pod` is the agent pod id; `agent_id` the
+         *     subagent id, null for the main agent. Counts only.
+         */
+        SessionUsageView: {
+            /** Agent Summaries */
+            agent_summaries: components["schemas"]["SessionAgentSummary"][];
+            /** Agents */
+            agents: components["schemas"]["SessionAgentUsage"][];
+            total: components["schemas"]["SessionTotalUsage"];
+            /** Turns */
+            turns: components["schemas"]["SessionTurnUsage"][];
+        };
         /** SessionView */
         SessionView: {
             backup: components["schemas"]["SessionBackup"];
             /** Close Deadline At */
             close_deadline_at?: string | null;
             /** Close Kind */
-            close_kind?: ("self" | "inactivity" | "autoclose") | null;
+            close_kind?: ("self" | "inactivity" | "autoclose" | "usage") | null;
             /** Close Reason */
             close_reason?: string | null;
             /** Close Requested At */
@@ -5811,6 +5944,12 @@ export interface components {
                 [key: string]: unknown;
             };
             summary: components["schemas"]["SessionSummary"];
+            /**
+             * Usage State
+             * @default ok
+             * @enum {string}
+             */
+            usage_state: "ok" | "soft" | "hard";
             /**
              * Vault
              * @default {}
@@ -5911,6 +6050,13 @@ export interface components {
             /** Terminal Id */
             terminal_id: string;
         };
+        /** ToolHygiene */
+        ToolHygiene: {
+            /** Deny Wait */
+            deny_wait?: boolean | null;
+            /** Read Max Bytes */
+            read_max_bytes?: number | null;
+        };
         /** TurnView */
         TurnView: {
             /** Completed At */
@@ -5933,13 +6079,42 @@ export interface components {
          * UsageQuota
          * @description Per-preset ceilings, in percent of the account's usage windows, below the default
          *     (`ORCH_USAGE_QUOTA_DEFAULT`) at which starting or growing a session is refused. A metric
-         *     left unset uses the default.
+         *     left unset uses the default. `seven_day_soft_pct` is the weekly soft limit: at or above it no
+         *     session of the preset starts or scales up (409 `usage_soft_quota`); unset means no soft
+         *     limit.
          */
         UsageQuota: {
             /** Five Hour Pct */
             five_hour_pct?: number | null;
             /** Seven Day Pct */
             seven_day_pct?: number | null;
+            /** Seven Day Soft Pct */
+            seven_day_soft_pct?: number | null;
+        };
+        /**
+         * UsageSessionView
+         * @description One session's effective usage limits and state (`seven_day_pct` falls back to the deploy
+         *     default quota).
+         */
+        UsageSessionView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Preset */
+            preset: string | null;
+            /** Seven Day Hard Pct */
+            seven_day_hard_pct: number;
+            /** Seven Day Soft Pct */
+            seven_day_soft_pct: number | null;
+            /** Slug */
+            slug: string;
+            /**
+             * Usage State
+             * @enum {string}
+             */
+            usage_state: "ok" | "soft" | "hard";
         };
         /**
          * UsageView
@@ -5951,6 +6126,11 @@ export interface components {
             /** Configured */
             configured: boolean;
             five_hour: components["schemas"]["UsageWindowView"] | null;
+            /**
+             * Sessions
+             * @default []
+             */
+            sessions: components["schemas"]["UsageSessionView"][];
             seven_day: components["schemas"]["UsageWindowView"] | null;
             /** Source */
             source: string;
@@ -6406,6 +6586,7 @@ export interface components {
             restart_continue_prompt?: string | null;
             /** System Append */
             system_append?: string | null;
+            tool_hygiene?: components["schemas"]["ToolHygiene"] | null;
             /** Turn Max Seconds */
             turn_max_seconds?: number | null;
             /** Turn Stall Seconds */
@@ -9566,7 +9747,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description credential_expiring, usage_quota, static_session, leader_would_leave or session_deleting */
+            /** @description credential_expiring, usage_quota, usage_soft_quota, static_session, leader_would_leave or session_deleting */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9579,6 +9760,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    session_usage_agent_v1_admin_sessions__slug__usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-orch-session"?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUsageView"];
+                };
+            };
+            /** @description not_superleader: the caller is not a superleader */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found: no session has that slug */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

@@ -93,6 +93,16 @@ describe('SessionsPage', () => {
     expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
   })
 
+  test.each([['soft', 'Soft limit'], ['hard', 'Hard limit'], ['ok', null]])('usage_state %s shows chip %s', async (state, chip) => {
+    api.listSessions.mockResolvedValue([{ ...session('c1', 'alpha', null), usage_state: state }])
+    wrap()
+    await screen.findByText('alpha')
+    for (const text of ['Soft limit', 'Hard limit']) {
+      if (text === chip) expect(within(row('alpha')).getByText(text)).toBeTruthy()
+      else expect(within(row('alpha')).queryByText(text)).toBeNull()
+    }
+  })
+
   test('list error shows no empty state', async () => {
     api.listSessions.mockRejectedValue(new Error('boom'))
     wrap()

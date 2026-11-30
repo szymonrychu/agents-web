@@ -52,6 +52,8 @@ const COLUMNS: Column<SessionView>[] = [
         <>
           {markLabel(sessionMarkState(c, []))}
           {issue ? <Typography component="span" color="error" sx={{ ml: 1 }}>{issue}</Typography> : null}
+          {c.usage_state === 'soft' && <Chip size="small" color="warning" label="Soft limit" sx={{ ml: 1 }} />}
+          {c.usage_state === 'hard' && <Chip size="small" color="error" label="Hard limit" sx={{ ml: 1 }} />}
         </>
       )
     },

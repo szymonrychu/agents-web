@@ -954,11 +954,11 @@ describe('PresetForm', () => {
     await userEvent.click(button('Create'))
     await waitFor(() => expect(api.createPreset).toHaveBeenCalledTimes(1))
     expect(api.createPreset.mock.calls[0][0].spec).not.toHaveProperty('usage_quota')
-    await replace('Weekly quota percent', '80')
+    await replace('Weekly hard limit %', '80')
     await userEvent.click(button('Create'))
     await waitFor(() => expect(api.createPreset).toHaveBeenCalledTimes(2))
     expect(api.createPreset.mock.calls[1][0].spec.usage_quota).toEqual({ seven_day_pct: 80 })
-    await replace('Weekly quota percent', '')
+    await replace('Weekly hard limit %', '')
     await userEvent.click(button('Create'))
     await waitFor(() => expect(api.createPreset).toHaveBeenCalledTimes(3))
     expect(api.createPreset.mock.calls[2][0].spec).not.toHaveProperty('usage_quota')
@@ -968,7 +968,7 @@ describe('PresetForm', () => {
     wrap(<PresetForm open preset={preset({ spec: { usage_quota: { five_hour_pct: 50 } } as PresetView['spec'] })} {...noop} />)
     await ready()
     expect(field('5-hour quota percent').value).toBe('50')
-    expect(field('Weekly quota percent').value).toBe('')
+    expect(field('Weekly hard limit %').value).toBe('')
     expect(screen.getByText('Empty uses the default (100%)')).toBeTruthy()
   })
 
@@ -1015,7 +1015,7 @@ describe('PresetForm', () => {
     wrap(<PresetForm open {...noop} />)
     await ready()
     await replace('Name', 'q')
-    for (const [label, bad] of [['5-hour quota percent', '0'], ['5-hour quota percent', '101'], ['Weekly quota percent', '0'], ['Weekly quota percent', '101']]) {
+    for (const [label, bad] of [['5-hour quota percent', '0'], ['5-hour quota percent', '101'], ['Weekly hard limit %', '0'], ['Weekly hard limit %', '101']]) {
       await replace(label, bad)
       expect(screen.getByText(/must be 1 to 100/)).toBeTruthy()
       expect(button('Create').disabled).toBe(true)

@@ -49,6 +49,7 @@ const session = (id: string, slug: string): O['SessionView'] => ({
   backup: { last_transcripts_backup: null, reason: null, transcripts: false, workdir: false },
   closes_at: null,
   created_at: T0,
+  usage_state: 'ok',
   desired: 'active',
   extra_projects: [],
   generation: 1,

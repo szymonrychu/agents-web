@@ -10,12 +10,45 @@ describe('start_prompt', () => {
     expect(toPresetSpec(values, setKeys)).toEqual(spec)
   })
 
-  test('unset stays out of the spec, and clearing a set prompt unsets it', () => {
+  test('an unset start prompt stays out of the spec', () => {
     const unset = stateFromPreset(null, 'p', { replicas: 2 })
     expect(unset.values.startPrompt).toBe('')
     expect(toPresetSpec(unset.values, unset.setKeys)).not.toHaveProperty('start_prompt')
+  })
+
+  test('clearing a set start prompt unsets it', () => {
     const set = stateFromPreset(null, 'p', { start_prompt: 'x' })
     expect(toPresetSpec({ ...set.values, startPrompt: '' }, set.setKeys)).not.toHaveProperty('start_prompt')
+  })
+})
+
+describe('weekly soft limit', () => {
+  test('an empty soft limit sends none and keeps the hard value', () => {
+    const none = stateFromPreset(null, 'p', { usage_quota: { seven_day_pct: 95 } } as Partial<SessionSpec>)
+    expect(none.values.quotaSevenDaySoft).toBe('')
+    expect(toPresetSpec(none.values, none.setKeys)).toEqual({ usage_quota: { seven_day_pct: 95 } })
+  })
+
+  test('a set soft limit round-trips with the hard value', () => {
+    const both = stateFromPreset(null, 'p', { usage_quota: { seven_day_pct: 95, seven_day_soft_pct: 80 } } as Partial<SessionSpec>)
+    expect(both.values.quotaSevenDaySoft).toBe('80')
+    expect(toPresetSpec(both.values, both.setKeys)).toEqual({ usage_quota: { seven_day_pct: 95, seven_day_soft_pct: 80 } })
+  })
+
+  test.each([
+    ['equal to the hard limit', { quotaSevenDay: '90', quotaSevenDaySoft: '90' }, /below/],
+    ['above 100', { quotaSevenDaySoft: '101' }, /1 to 100/],
+  ])('soft limit is refused when %s', (_name, over, message) => {
+    const { values } = stateFromPreset(null, 'p', {})
+    expect(validate({ ...values, ...over }, null).quotaSevenDaySoft).toMatch(message)
+  })
+
+  test.each([
+    ['below the hard limit', { quotaSevenDay: '90', quotaSevenDaySoft: '85' }],
+    ['set without a hard limit', { quotaSevenDaySoft: '90' }],
+  ])('soft limit is accepted when %s', (_name, over) => {
+    const { values } = stateFromPreset(null, 'p', {})
+    expect(validate({ ...values, ...over }, null)).not.toHaveProperty('quotaSevenDaySoft')
   })
 })
 
