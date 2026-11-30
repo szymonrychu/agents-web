@@ -1,5 +1,5 @@
 /** Settings > History: search discarded sessions by text or regex, filter them and open one. */
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -47,7 +47,7 @@ export function HistoryPage({ onBack }: HistoryPageProps) {
 
   const qTooShort = q.length > 0 && q.length < MIN_Q
 
-  const fetchPage = async (query: SessionsQuery, append: boolean) => {
+  const fetchPage = useCallback(async (query: SessionsQuery, append: boolean) => {
     const ticket = ++latest.current
     setLoading(true)
     setError(undefined)
@@ -62,7 +62,16 @@ export function HistoryPage({ onBack }: HistoryPageProps) {
     } finally {
       if (ticket === latest.current) setLoading(false)
     }
-  }
+  }, [])
+
+  // Back from a deep link that never searched lands on the unfiltered list, not on an empty page.
+  const deepLinked = useRef(Boolean(itemId))
+  useEffect(() => {
+    if (itemId || submitted || !deepLinked.current) return
+    const query: SessionsQuery = { limit: PAGE }
+    setSubmitted(query)
+    void fetchPage(query, false)
+  }, [itemId, submitted, fetchPage])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()

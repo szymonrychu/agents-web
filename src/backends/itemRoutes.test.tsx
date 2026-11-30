@@ -196,6 +196,34 @@ describe('item route edge cases', () => {
     expect(await screen.findByTestId('not-found')).toBeTruthy()
   })
 
+  test.each([['schedules', 's1'], ['webhooks', '3']])('a failed preset load under a project shows the error, not not found (%s)', async (section, id) => {
+    api.listPresets.mockRejectedValue(new Error('presets down'))
+    at(`/settings/${section}/${id}?project=alpha`)
+    expect(await screen.findByText(/presets down/)).toBeTruthy()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
+  test('a volumes list error does not open the drawer or judge the id', async () => {
+    api.listVolumes.mockRejectedValue(new Error('volumes down'))
+    at('/settings/volumes/v1')
+    expect(await screen.findByText(/volumes down/)).toBeTruthy()
+    expect(screen.queryByText('open volume v1')).toBeNull()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
+  test('Back from a history deep link lists sessions instead of an empty page', async () => {
+    const router = at('/settings/history/h-1')
+    expect(await screen.findByText('Preset: Hist preset')).toBeTruthy()
+    await act(async () => router.navigate('/settings/history'))
+    expect(await screen.findByRole('row', { name: /slug-1/ })).toBeTruthy()
+  })
+
+  test('an unknown chat renders not found in place of the rooms list', async () => {
+    at('/settings/chats/nope')
+    expect(await screen.findByTestId('not-found')).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Rooms' })).toBeNull()
+  })
+
   test('a path below a section without items is not found', async () => {
     at('/settings/usage/x')
     expect(await screen.findByTestId('not-found')).toBeTruthy()

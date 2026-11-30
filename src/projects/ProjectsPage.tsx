@@ -98,7 +98,11 @@ function useOpenProject(slug: string | undefined): OpenState | null {
       (project) => live && setState({ slug, project }),
       (e: unknown) => live && setState(e instanceof ApiError && e.status === 404 ? { slug, missing: true } : { slug, error: e instanceof Error ? e : new Error(String(e)) }),
     )
-    return () => { live = false }
+    // closing drops the fetched project, so reopening the same slug loads it fresh
+    return () => {
+      live = false
+      setState(null)
+    }
   }, [slug])
   return slug && state?.slug === slug ? state : null
 }

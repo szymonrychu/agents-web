@@ -5,7 +5,7 @@ import Box from '@mui/material/Box'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
-import { useItemRoute } from '../backends/useItemRoute'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { presetInProject } from '../projects/scope'
 import { useProject } from '../projects/ProjectContext'
 import { PageHeader } from '../layout/PageHeader'
@@ -29,12 +29,14 @@ export function ChatsPage({ onBack }: ChatsPageProps) {
   const [access, setAccess] = useState(ALL)
   const [tab, setTab] = useState<TabName>('rooms')
   const { itemId, open, close } = useItemRoute('chats')
+  const [missingId, setMissingId] = useState<string | null>(null)
   const presets = usePresetIndex()
   const { project } = useProject()
 
   const { data: meta, error: metaError } = usePoll(getMeta, 5000, [])
   const { data: rooms, error, refresh } = usePoll(() => listRooms({ kind: kind || undefined, access: access || undefined }), 5000, [kind, access])
 
+  if (itemId && itemId === missingId) return <ItemNotFound onClose={() => { setMissingId(null); close() }} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Chats" onBack={onBack}>
@@ -70,7 +72,7 @@ export function ChatsPage({ onBack }: ChatsPageProps) {
       )}
       {tab === 'users' && <UsersTable />}
       {tab === 'rules' && <RulesPanel meta={meta} />}
-      <RoomDrawer roomId={itemId ?? null} onClose={close} onChanged={() => void refresh()} />
+      <RoomDrawer roomId={itemId ?? null} onClose={close} onChanged={() => void refresh()} onMissing={setMissingId} />
     </Box>
   )
 }

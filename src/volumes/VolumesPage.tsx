@@ -17,19 +17,23 @@ import { VolumeDetailDrawer } from './VolumeDetailDrawer'
 export function VolumesPage({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = useState<VolumeView[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const [error, setError] = useState<string>()
   const [tick, setTick] = useState(0)
   const [creating, setCreating] = useState(false)
   const { itemId, open, close } = useItemRoute('volumes')
   const caps = useCaps()
-  const reload = () => setTick((t) => t + 1)
+  const reload = () => {
+    setReloading(true)
+    setTick((t) => t + 1)
+  }
 
   useEffect(() => {
     let live = true
     listVolumes()
       .then((list) => live && (setRows(list), setError(undefined)))
       .catch((e: unknown) => live && (setRows([]), setError(volumeErrorText(e))))
-      .finally(() => live && setLoaded(true))
+      .then(() => live && (setLoaded(true), setReloading(false)))
     return () => {
       live = false
     }
@@ -46,7 +50,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
     { key: 'save', label: 'Last save', role: 'meta', render: (v) => <DateTime iso={v.last_save_at} /> },
   ]
 
-  if (itemId && loaded && !error && !rows.some((v) => v.id === itemId)) return <ItemNotFound onClose={close} />
+  if (itemId && loaded && !reloading && !error && !rows.some((v) => v.id === itemId)) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Volumes" onBack={onBack}>
@@ -75,7 +79,7 @@ export function VolumesPage({ onBack }: { onBack: () => void }) {
           }}
         />
       )}
-      {itemId && loaded && <VolumeDetailDrawer volumeId={itemId} caps={caps} onClose={close} onChanged={reload} />}
+      {itemId && loaded && !error && <VolumeDetailDrawer volumeId={itemId} caps={caps} onClose={close} onChanged={reload} />}
     </Box>
   )
 }

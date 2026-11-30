@@ -121,6 +121,19 @@ describe('ProjectsPage', () => {
     await waitFor(() => expect(api.patchProject).toHaveBeenCalledWith('alpha', { name: 'Renamed', description: 'New text' }))
   })
 
+  test('reopening a project loads its current values, not the ones seen before closing', async () => {
+    api.getProject.mockResolvedValueOnce(project('alpha')).mockResolvedValue(project('alpha', { name: 'Fresh name' }))
+    const user = userEvent.setup()
+    mount()
+    const row = (await screen.findByText('Name alpha')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: 'Edit' }))
+    expect((await within(await screen.findByRole('dialog')).findByLabelText('Name') as HTMLInputElement).value).toBe('Name alpha')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(within((await screen.findByText('Name alpha')).closest('tr')!).getByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect((within(screen.getByRole('dialog')).getByLabelText('Name') as HTMLInputElement).value).toBe('Fresh name'))
+  })
+
   test('archive asks for confirmation and is disabled for default', async () => {
     api.patchProject.mockResolvedValue(project('alpha', { archived: true }))
     const user = userEvent.setup()

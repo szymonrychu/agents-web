@@ -35,17 +35,19 @@ export interface RoomDrawerProps {
   roomId: string | null
   onClose: () => void
   onChanged: () => void
+  /** Called with the id when the room does not exist, so the page can show not found in place of its list. */
+  onMissing?: (roomId: string) => void
 }
 
-export function RoomDrawer({ roomId, onClose, onChanged }: RoomDrawerProps) {
+export function RoomDrawer({ roomId, onClose, onChanged, onMissing }: RoomDrawerProps) {
   return (
     <Drawer anchor="right" open={roomId !== null} onClose={onClose} slotProps={{ paper: { role: 'dialog', 'aria-label': 'Room details', sx: { width: { xs: '100%', md: 640 }, p: 2, ...safeArea(['top', 'bottom', 'right'], 16) } } }}>
-      {roomId && <RoomPanel key={roomId} roomId={roomId} onChanged={onChanged} onClose={onClose} />}
+      {roomId && <RoomPanel key={roomId} roomId={roomId} onChanged={onChanged} onClose={onClose} onMissing={onMissing} />}
     </Drawer>
   )
 }
 
-function RoomPanel({ roomId, onChanged, onClose }: { roomId: string; onChanged: () => void; onClose: () => void }) {
+function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; onChanged: () => void; onClose: () => void; onMissing?: (roomId: string) => void }) {
   const [room, setRoom] = useState<RoomDetail>()
   const [rule, setRule] = useState<RuleView>()
   const [rulesLoaded, setRulesLoaded] = useState(false)
@@ -74,11 +76,14 @@ function RoomPanel({ roomId, onChanged, onClose }: { roomId: string; onChanged: 
       setAliasesText(formatAliases(r.agent_aliases))
     }, (e: unknown) => {
       if (cancelled) return
-      if (e instanceof ApiError && e.status === 404) setMissing(true)
+      if (e instanceof ApiError && e.status === 404) {
+        setMissing(true)
+        onMissing?.(roomId)
+      }
       else setError(e instanceof Error ? e : new Error(String(e)))
     })
     return () => { cancelled = true }
-  }, [roomId])
+  }, [roomId, onMissing])
 
   useEffect(() => {
     let cancelled = false

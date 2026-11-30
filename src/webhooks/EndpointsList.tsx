@@ -41,7 +41,7 @@ const ruleCount = (ep: EndpointView) => ep.filters.allow.length + ep.filters.den
 
 export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsListProps) {
   const [endpoints, setEndpoints] = useState<EndpointView[] | null>(null)
-  const { index: presets, loaded: presetsLoaded } = usePresetIndexState()
+  const { index: presets, loaded: presetsLoaded, error: presetsError } = usePresetIndexState()
   const { itemId, open, close } = useItemRoute('webhooks')
   const { project } = useProject()
   const [error, setError] = useState<unknown>(null)
@@ -126,6 +126,7 @@ export function EndpointsList({ refreshKey, onChanged, onCreate }: EndpointsList
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <FormError error={error as never} />
       <FormError error={metaError as never} />
+      {project !== null && <FormError error={presetsError} />}
       {endpoints && endpoints.length === 0 ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Typography color="text.secondary">No endpoints yet</Typography>

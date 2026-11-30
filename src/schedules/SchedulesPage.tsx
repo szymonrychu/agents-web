@@ -33,7 +33,7 @@ const POLL_MS = 10_000
 
 export function SchedulesPage({ onBack }: SchedulesPageProps) {
   const { data, error, refresh } = usePoll(listSchedules, POLL_MS, [])
-  const { index: presets, loaded: presetsLoaded } = usePresetIndexState()
+  const { index: presets, loaded: presetsLoaded, error: presetsError } = usePresetIndexState()
   const { project } = useProject()
   const { itemId, open, close } = useItemRoute('schedules')
   const [runKeys, setRunKeys] = useState<Record<string, number>>({})
@@ -99,7 +99,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   ]
 
   const schedules = (data ?? []).filter((s) => presetInProject(s.preset_id, presets, project))
-  // the project filter needs the preset index; judge only once its call has settled (an empty index is a result too)
+  // the project filter needs the preset index; judge only once its call has succeeded (an empty index is a result too)
   const judged = data && (project === null || presetsLoaded)
   if (itemId && judged && !schedules.some((s) => s.id === itemId)) return <ItemNotFound onClose={close} />
   return (
@@ -109,6 +109,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
       </PageHeader>
       <FormError error={error} />
       <FormError error={actionError} />
+      {project !== null && <FormError error={presetsError} />}
       {data && schedules.length === 0 ? (
         <Typography color="text.secondary">
           No schedules yet. A schedule starts an agent session from a preset on a cron timetable, sending it a prompt each time it fires.
