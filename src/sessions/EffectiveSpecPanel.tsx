@@ -99,7 +99,7 @@ export function EffectiveSpecPanel({ open, session, onClose }: EffectiveSpecPane
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="effective-spec-title">
       <DialogTitle id="effective-spec-title">{`Effective spec of ${session.slug}`}</DialogTitle>
       <DialogContent>
-        <Box component="dl" sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Box component="dl" sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           {FIELDS.map((f) => {
             const overridden = (f.origins ?? [f.key]).some((k) => overrides[k] !== undefined)
             return (
