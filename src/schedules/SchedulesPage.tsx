@@ -23,8 +23,6 @@ import { ScheduleRuns } from './ScheduleRuns'
 
 export interface SchedulesPageProps {
   onBack: () => void
-  /** Opens a run's session in the orchestrator view. */
-  onOpenSession?: (sessionId: string) => void
 }
 
 /** `null` is closed, `'new'` an empty form, a schedule its edit form. */
@@ -32,7 +30,7 @@ type FormTarget = ScheduleView | 'new' | null
 
 const POLL_MS = 10_000
 
-export function SchedulesPage({ onBack, onOpenSession }: SchedulesPageProps) {
+export function SchedulesPage({ onBack }: SchedulesPageProps) {
   const { data, error, refresh } = usePoll(listSchedules, POLL_MS, [])
   const presets = usePresetIndex()
   const { project } = useProject()
@@ -124,7 +122,7 @@ export function SchedulesPage({ onBack, onOpenSession }: SchedulesPageProps) {
           actions={actions}
           below={(s) =>
             expanded.has(s.id) ? (
-              <ScheduleRuns scheduleId={s.id} timezone={s.timezone} refreshKey={runKeys[s.id] ?? 0} onOpenSession={onOpenSession} onOpenSourceRun={openSourceRun} focusRunId={focus?.scheduleId === s.id ? focus.runId : undefined} />
+              <ScheduleRuns scheduleId={s.id} timezone={s.timezone} refreshKey={runKeys[s.id] ?? 0} onOpenSourceRun={openSourceRun} focusRunId={focus?.scheduleId === s.id ? focus.runId : undefined} />
             ) : null
           }
         />

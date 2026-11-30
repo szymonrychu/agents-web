@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { theme } from '../theme'
@@ -37,8 +38,7 @@ const sched = (id: string, name: string, over: Partial<ScheduleView> = {}): Sche
     next_fires: ['2026-10-27T06:00:00Z'], last_run: run({ schedule_id: id }), created_at: '2026-10-25T10:00:00Z', updated_at: '2026-10-25T10:00:00Z', ...over,
   }) as ScheduleView
 
-const mount = (onOpenSession?: (id: string) => void) =>
-  render(<ThemeProvider theme={theme}><SchedulesPage onBack={() => {}} onOpenSession={onOpenSession} /></ThemeProvider>)
+const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><SchedulesPage onBack={() => {}} /></ThemeProvider></MemoryRouter>)
 
 beforeEach(() => {
   setViewport(1440)
@@ -126,12 +126,10 @@ describe('SchedulesPage', () => {
 
   test('controls: expanding a row shows runs that open the session', async () => {
     const user = userEvent.setup()
-    const open = vi.fn()
-    mount(open)
+    mount()
     await screen.findByText('Morning')
     await user.click(screen.getByRole('button', { name: 'Show runs of Morning' }))
-    await user.click(await screen.findByRole('link', { name: 'slug-1' }))
-    expect(open).toHaveBeenCalledWith('sess1')
+    expect((await screen.findByRole('link', { name: 'slug-1' })).getAttribute('href')).toBe('/sessions/sess1')
     expect(api.listScheduleRuns).toHaveBeenCalledWith('s1', 20)
   })
 

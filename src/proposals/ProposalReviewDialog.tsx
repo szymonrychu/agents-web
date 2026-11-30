@@ -11,6 +11,7 @@ import { useTheme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useState, type JSX } from 'react'
+import { Link as RouterLink } from 'react-router'
 import { ApiError } from '../api/client'
 import { formatAge, useNow } from '../chat/agentAge'
 import { FormError } from '../triggers'
@@ -26,10 +27,10 @@ export interface ProposalReviewDialogProps {
   onClose: () => void
   /** Called with the server's view after a submit or a refetch. */
   onChanged?: (p: ProposalView) => void
-  /** Opens the Schedules page; offered for schedule proposals only. */
-  onOpenSchedule?: () => void
-  /** Selects the target session in the app; offered for session proposals only. */
-  onOpenSession?: (id: string) => void
+  /** The Schedules page path; a link offered for schedule proposals only. */
+  schedulesPath?: string
+  /** The path of a session by id; a link to the target offered for session proposals only. */
+  toSession?: (id: string) => string
 }
 
 interface Entry {
@@ -37,7 +38,7 @@ interface Entry {
   note: string
 }
 
-export function ProposalReviewDialog({ proposal, onClose, onChanged, onOpenSchedule, onOpenSession }: ProposalReviewDialogProps): JSX.Element {
+export function ProposalReviewDialog({ proposal, onClose, onChanged, schedulesPath, toSession }: ProposalReviewDialogProps): JSX.Element {
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('md'))
   const now = useNow()
@@ -127,15 +128,15 @@ export function ProposalReviewDialog({ proposal, onClose, onChanged, onOpenSched
         <Typography variant="body2" color="text.secondary">
           {`proposed by ${view.proposer_slug}${view.proposer_superleader ? ' (superleader)' : ''} - r${view.revision} of ${view.revision} - ${formatAge(now - Date.parse(view.created_at))} ago - expires ${new Date(view.expires_at).toLocaleString()}`}
         </Typography>
-        {view.kind === 'schedule' && onOpenSchedule && (
+        {view.kind === 'schedule' && schedulesPath && (
           <Box>
-            <Button size="small" onClick={onOpenSchedule}>Open schedules</Button>
+            <Button size="small" component={RouterLink} to={schedulesPath} onClick={onClose}>Open schedules</Button>
           </Box>
         )}
         {view.kind === 'session' && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             {!view.proposer_superleader && <Chip size="small" color="warning" label="leader of its own session" />}
-            {onOpenSession && <Button size="small" onClick={() => onOpenSession(view.target_id)}>Open session</Button>}
+            {toSession && <Button size="small" component={RouterLink} to={toSession(view.target_id)} onClick={onClose}>Open session</Button>}
           </Box>
         )}
         {current && <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{current.reason}</Typography>}

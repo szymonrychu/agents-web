@@ -2,6 +2,7 @@
 // The selected project narrows every list that shows a Project column or offers presets.
 import { ThemeProvider } from '@mui/material/styles'
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { SessionView } from '../api/client'
@@ -87,7 +88,7 @@ describe('project filter', () => {
     matrix.getSettings.mockResolvedValue({ default_preset_id: null, preamble: null, default_preamble: 'D' })
     const r = (id: string, preset_id: string) => ({ room_id: id, alias: null, name: `Room ${id}`, kind: 'dm', membership: 'join', encrypted: false, message_request: false, member_count: 2, access: { state: 'allowed', reason: 'x', rule_id: 1 }, preset_id, trigger: null, effective_preset_id: preset_id, effective_trigger: 'all', queued: 0, last_event_at: null, session: null, agents_may_initiate: false, anonymize_names: false, binding: null, pending: { allowed: true, denied_count: 0, denied_senders: [], invited: false, inviter: null, last_denied_at: null, message_request: false } })
     matrix.listRooms.mockResolvedValue([r('!a', 'pa'), r('!b', 'pb')])
-    wrap(<ChatsPage onBack={() => {}} onOpenSession={() => {}} />)
+    wrap(<MemoryRouter><ChatsPage onBack={() => {}} /></MemoryRouter>)
     await screen.findByText('Room !a')
     expect(screen.queryByText('Room !b')).toBeNull()
   })

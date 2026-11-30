@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { settingsPath } from '../backends/paths'
 import type { MenuEntry } from '../backends/registry'
 import { VaultPage } from './VaultPage'
 
@@ -7,5 +7,6 @@ export const vaultMenu: MenuEntry = {
   label: 'Vault',
   order: 43,
   backend: 'vault',
-  render: (onBack) => createElement(VaultPage, { onBack }),
+  path: settingsPath('vault'),
+  Page: VaultPage,
 }

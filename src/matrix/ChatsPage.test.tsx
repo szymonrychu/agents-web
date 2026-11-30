@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
@@ -31,15 +32,14 @@ const msg = (id: string, over: Partial<MessageView> = {}): MessageView => ({
   id, at: '2026-10-25T10:00:00Z', body: `body ${id}`, direction: 'in', reason: null, run_id: null, sender: '@a:hs', sender_name: 'Alice', status: 'handled', ...over,
 })
 
-const onOpenSession = vi.fn()
-const mount = () => render(<ThemeProvider theme={theme}><ChatsPage onBack={() => {}} onOpenSession={onOpenSession} /></ThemeProvider>)
+const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><ChatsPage onBack={() => {}} /></ThemeProvider></MemoryRouter>)
 const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
 let rooms: RoomView[]
 beforeEach(() => {
   setViewport(1440)
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  for (const f of [...Object.values(api), ...Object.values(client), onOpenSession]) f.mockReset()
+  for (const f of [...Object.values(api), ...Object.values(client)]) f.mockReset()
   rooms = [
     room('!a', { name: 'Alice DM', kind: 'dm', access: { state: 'allowed', reason: 'rule 4', rule_id: 4 }, session: { id: 'sid-1', slug: 'agent-x', status: 'active' }, queued: 3, message_request: true }),
     room('!b', { name: 'Crew', kind: 'group', encrypted: true, effective_trigger: 'mention' }),
@@ -69,8 +69,7 @@ describe('ChatsPage', () => {
     expect(within(row).getByText('Message request')).toBeTruthy()
     expect(within(row).getByText(/allowed/)).toBeTruthy()
     expect(within(row).getByText('3')).toBeTruthy()
-    await user.click(within(row).getByText('agent-x'))
-    expect(onOpenSession).toHaveBeenCalledWith('sid-1')
+    expect(within(row).getByRole('link', { name: 'agent-x' }).getAttribute('href')).toBe('/sessions/sid-1')
     const crew = screen.getByText('Crew').closest('tr')!
     expect(within(crew).getByText('Group')).toBeTruthy()
     expect(within(crew).getByText('Encrypted')).toBeTruthy()
@@ -412,8 +411,7 @@ describe('ChatsPage tables on phones', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mount()
     await flush()
-    await user.click(within(screen.getByRole('article', { name: 'Room Alice DM' })).getByRole('button', { name: 'agent-x' }))
-    expect(onOpenSession).toHaveBeenCalledWith('sid-1')
+    await user.click(within(screen.getByRole('article', { name: 'Room Alice DM' })).getByRole('link', { name: 'agent-x' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

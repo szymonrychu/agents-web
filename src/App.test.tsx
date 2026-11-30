@@ -349,7 +349,7 @@ describe('App', () => {
   })
 
   test('second_backend_entry_only_when_configured', async () => {
-    BACKEND_MENUS.second = [{ id: 'second', label: 'Second', order: 50, backend: 'second', render: () => <p>second page</p> }]
+    BACKEND_MENUS.second = [{ id: 'second', label: 'Second', order: 50, backend: 'second', path: '/settings/second', Page: () => <p>second page</p> }]
     const settings = () => within(screen.getByRole('region', { name: 'Settings' }))
     const first = mount()
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
@@ -366,12 +366,27 @@ describe('App', () => {
     expect(await within(main).findByText('second page')).toBeTruthy()
   })
 
-  test('/?view=<entry> opens that settings entry', async () => {
-    BACKEND_MENUS.second = [{ id: 'second', label: 'Second', order: 50, backend: 'second', render: () => <p>second page</p> }]
+  test('settings menu clicks push /settings/<section>; Back and Forward walk the sections', async () => {
+    BACKEND_MENUS.second = [
+      { id: 'second', label: 'Second', order: 50, backend: 'second', path: '/settings/second', Page: () => <p>second page</p> },
+      { id: 'third', label: 'Third', order: 51, backend: 'second', path: '/settings/third', Page: () => <p>third page</p> },
+    ]
     const backends = [{ id: 'orchestrator', label: 'O', basePath: '/api/v1' }, { id: 'second', label: 'S', basePath: '/second' }]
     await loadConfig((async () => ({ ok: true, json: async () => ({ backends }) })) as unknown as typeof fetch)
-    mount('/?view=second&name=x')
-    expect(await within(screen.getByRole('main')).findByText('second page')).toBeTruthy()
+    const router = mountRouter('/sessions?project=default')
+    const main = screen.getByRole('main')
+    for (const label of ['Second', 'Third']) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+      fireEvent.click(within(screen.getByRole('region', { name: 'Settings' })).getByRole('button', { name: label }))
+    }
+    expect(await within(main).findByText('third page')).toBeTruthy()
+    expect(where(router)).toBe('/settings/third?project=default')
+    await act(() => router.navigate(-1))
+    expect(await within(main).findByText('second page')).toBeTruthy()
+    await act(() => router.navigate(-1))
+    expect(await within(main).findByRole('heading', { name: 'Sessions' })).toBeTruthy()
+    await act(() => router.navigate(1))
+    expect(await within(main).findByText('second page')).toBeTruthy()
   })
 
   test('unregistered_backend_warns_once_across_rerenders', async () => {
@@ -477,7 +492,7 @@ describe('section routes', () => {
     expect(selectedTab()?.textContent).toContain('beta')
   })
 
-  test.each(['/sessions/nope', '/nowhere', '/tasks/x/y'])('%s renders not found', async (path) => {
+  test.each(['/sessions/nope', '/nowhere', '/tasks/x/y', '/settings/nope', '/settings'])('%s renders not found', async (path) => {
     mount(path)
     await waitFor(() => expect(tabs()).toHaveLength(2))
     expect(screen.getByTestId('not-found')).toBeTruthy()
@@ -497,7 +512,7 @@ describe('section routes', () => {
   })
 
   test('selecting sessions pushes history; Back and Forward walk them, keeping ?project=', async () => {
-    const router = mountRouter('/sessions/alpha?project=default&view=x')
+    const router = mountRouter('/sessions/alpha?project=default')
     await waitFor(() => expect(selectedTab()?.textContent).toContain('alpha'))
     fireEvent.click(tabs()[1])
     await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))

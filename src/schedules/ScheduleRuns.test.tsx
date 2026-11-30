@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { theme } from '../theme'
@@ -18,11 +19,13 @@ const run = (over: Partial<RunView> = {}): RunView =>
     created_at: '2026-10-27T06:00:00Z', updated_at: '2026-10-27T06:00:00Z', ...over,
   }) as RunView
 
-const mount = (props: { refreshKey?: number; onOpenSession?: (id: string) => void; onOpenSourceRun?: (n: string, r: string) => void; focusRunId?: string } = {}) => {
+const mount = (props: { refreshKey?: number; onOpenSourceRun?: (n: string, r: string) => void; focusRunId?: string } = {}) => {
   const ui = (refreshKey: number) => (
-    <ThemeProvider theme={theme}>
-      <ScheduleRuns scheduleId="s1" timezone="Europe/Warsaw" refreshKey={refreshKey} onOpenSession={props.onOpenSession} onOpenSourceRun={props.onOpenSourceRun} focusRunId={props.focusRunId} />
-    </ThemeProvider>
+    <MemoryRouter>
+      <ThemeProvider theme={theme}>
+        <ScheduleRuns scheduleId="s1" timezone="Europe/Warsaw" refreshKey={refreshKey} onOpenSourceRun={props.onOpenSourceRun} focusRunId={props.focusRunId} />
+      </ThemeProvider>
+    </MemoryRouter>
   )
   const r = render(ui(props.refreshKey ?? 0))
   return { rerender: (k: number) => r.rerender(ui(k)) }
@@ -70,12 +73,10 @@ describe('session link', () => {
       run({ id: 'a', session_id: 'sess-1', session_slug: 'nightly-1' }),
       run({ id: 'b', fire_time: '2026-10-26T06:00:00Z', status: 'failed', reason: 'x' }),
     ])
-    const onOpenSession = vi.fn()
-    mount({ onOpenSession })
+    mount()
     const link = await screen.findByRole('link', { name: 'nightly-1' })
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    await userEvent.setup().click(link)
-    expect(onOpenSession).toHaveBeenCalledWith('sess-1')
+    expect(link.getAttribute('href')).toBe('/sessions/sess-1')
   })
 })
 
@@ -146,7 +147,7 @@ describe('runs by layout', () => {
   test('phones show one card per run with trigger, chain and session', async () => {
     setViewport(375, { coarse: true })
     runs()
-    mount({ onOpenSession: vi.fn() })
+    mount()
     const card = await screen.findByRole('article', { name: 'Run a' })
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getAllByRole('article')).toHaveLength(2)

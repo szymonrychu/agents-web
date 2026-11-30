@@ -153,7 +153,7 @@ describe('VolumesPage', () => {
     api.getVolume.mockResolvedValue(detail({ exclude: ['tmp/**'] }))
     mount()
     await openDetails(u)
-    expect(screen.getByRole('link', { name: 'Open in Backups' }).getAttribute('href')).toBe('/?view=backups&name=volume-data')
+    expect(screen.getByRole('link', { name: 'Open in Backups' }).getAttribute('href')).toBe('/settings/backups?name=volume-data')
     expect((screen.getByLabelText('Backup excludes') as HTMLTextAreaElement).value).toBe('tmp/**')
     expect(screen.getByText(/mounted volume is not affected/)).toBeTruthy()
   })

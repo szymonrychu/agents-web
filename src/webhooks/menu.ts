@@ -1,3 +1,4 @@
+import { settingsPath } from '../backends/paths'
 import type { MenuEntry } from '../backends/registry'
 import { WebhooksPage } from './WebhooksPage'
 
@@ -6,5 +7,6 @@ export const webhooksMenu: MenuEntry = {
   label: 'Webhooks',
   order: 20,
   backend: 'webhooks',
-  render: (onBack) => <WebhooksPage onBack={onBack} />,
+  path: settingsPath('webhooks'),
+  Page: WebhooksPage,
 }
