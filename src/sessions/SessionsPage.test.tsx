@@ -60,6 +60,14 @@ describe('SessionsPage', () => {
     ctx.project = null
   })
 
+  test('Effective spec opens the panel with the sessions origins', async () => {
+    api.listSessions.mockResolvedValue([{ ...LIST[0], spec: { model: 'opus' }, overrides: { model: { value: 'opus', origin: 'manual' } } }])
+    wrap()
+    await screen.findByText('alpha')
+    await userEvent.click(within(row('alpha')).getByRole('button', { name: 'Effective spec of alpha' }))
+    expect(within(await screen.findByTestId('spec-model')).getByText('manual')).toBeTruthy()
+  })
+
   test('Move to project opens the dialog and reloads after a move', async () => {
     api.moveSessionProject.mockResolvedValue(LIST[0])
     ctx.projects = [{ slug: 'default', name: 'Default' }, { slug: 'infra', name: 'Infra' }]
