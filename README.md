@@ -4,11 +4,11 @@ The web UI of the agents system and its only TypeScript component: a React singl
 
 The UI is usable on iPhone Safari (portrait, landscape, Home Screen) and iPad; a mouse window of 900 px or more keeps the dense 13 px desktop UI.
 
-- **One gate.** `TOUCH_OR_SMALL` (src/theme.ts) is `(pointer: coarse), (hover: none), (max-width: 899.95px)`. iOS Safari zooms the page when a text field below 16 px gets focus, so under this gate the theme sets MuiInputBase to 1rem and a CssBaseline safety net forces `font-size: 16px !important` on inputs, textareas, selects, contenteditable, `.cm-editor`, `.cm-content` and the xterm helper textarea, so per-field `sx`, CodeMirror classes and xterm inline styles cannot undercut it. Other touch sizing (44 px targets, 48 px tabs) lives under `(pointer: coarse)` only.
+- **One gate.** `TOUCH_OR_SMALL` (src/theme.ts) is `(pointer: coarse), (hover: none), (max-width: 899.95px)`. iOS Safari zooms the page when a text field below 16 px gets focus, so under this gate the theme sets MuiInputBase to 1rem and a CssBaseline safety net forces `font-size: 16px !important` on inputs, textareas, selects, contenteditable, `.cm-editor`, and `.cm-content`, so per-field `sx` and CodeMirror classes cannot undercut it. Other touch sizing (44 px targets, 48 px tabs) lives under `(pointer: coarse)` only.
 - **Guards.** `src/layout/designRules.ts` (run by designRules.test.ts) has the rules `input-font` (no fontSize on input components), `dialog` (every Dialog fullWidth or fullScreen unless allow-listed), `media-query` (no raw `useMediaQuery` outside the allow-list), `hover-reveal` (no opacity or visibility under `:hover`) and `table` (every Table in a TableContainer). Emitted-CSS jsdom tests (src/test/emittedCss.ts) check the media-gated rules.
 - **Safe areas.** `index.html` sets `viewport-fit=cover` (never maximum-scale); every screen edge pads through `src/layout/safeArea.ts` (`max(base, env(safe-area-inset-*))`).
 - **Layout switches.** `useLayout()` (phone, tablet, desktop; a coarse landscape phone counts as phone) and `useTouchOrSmall()` in src/layout/useLayout.ts are the only layout switches.
-- **Keyboard.** `useVisualViewport` (mounted once in App) writes `--app-height` and `--app-top` so `#root` follows the visible area above the on-screen keyboard. The terminal shows a key bar (Esc, Tab, sticky Ctrl, arrows) on touch.
+- **Keyboard.** `useVisualViewport` (mounted once in App) writes `--app-height` and `--app-top` so `#root` follows the visible area above the on-screen keyboard.
 - **Tables.** Tables scroll inside a TableContainer; `phoneColumns` (src/layout/tables.ts) hides low-priority columns on xs only when their data is reachable elsewhere.
 - **No real-browser suite.** jsdom cannot evaluate media queries or layout, so the zoom and keyboard behaviour is checked by hand with the device checklist in the pull request that introduced it, on a real iPhone after each deploy.
 
@@ -20,7 +20,6 @@ Run `pre-commit install` once per clone to enable the gitleaks hook.
 
 - `npm ci` installs, `npm run dev` starts Vite on `http://localhost:5173`.
 - The dev server proxies the first path segment of every backend in `public/config.json` to `AGENTS_WEB_PROXY_<ID>` (the id upper-cased, `-` replaced by `_`), for example `AGENTS_WEB_PROXY_ORCHESTRATOR=http://localhost:8000 npm run dev`. Put the variables in `.env.local` to keep them.
-- Terminal sockets are cross-origin in dev: list `http://localhost:5173` in the orchestrator's `ORCH_ALLOWED_ORIGINS`.
 - `mise run test`, `mise run lint`, `mise run fmt`, `mise run test:chart`, `mise run lint:chart`, `mise run smoke:image`.
 
 ## Runtime config

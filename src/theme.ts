@@ -3,7 +3,6 @@
  *
  * Fonts come from the system stacks (no web-font download: the UI must work offline and under CSP).
  */
-import type {} from '@mui/x-tree-view/themeAugmentation'
 import { createTheme } from '@mui/material/styles'
 import { safeInset } from './layout/safeArea'
 
@@ -49,7 +48,7 @@ export const CANVAS_BG = TOKENS.bgCanvas
 /** Opaque background of panels, including those drawn over the map or 3D view. */
 export const PANEL_BG = TOKENS.bgPanel
 
-/** Colours of the xterm.js screen: the dashboard surfaces plus the 16 ANSI colours a shell and its tools print with. */
+/** Terminal-style palette: the dashboard surfaces plus the 16 ANSI colours a shell and its tools print with. */
 export const terminalTheme = {
   background: TOKENS.bgCanvas,
   foreground: TOKENS.textPrimary,
@@ -149,9 +148,9 @@ export const NO_ZOOM_INPUT_PX = 16
 /** Touch devices (also an iPad in landscape) and any window under 900 px; a mouse at >= 900 px keeps the dense 13 px UI. */
 export const TOUCH_OR_SMALL_QUERY = '(pointer: coarse), (hover: none), (max-width: 899.95px)'
 export const TOUCH_OR_SMALL = `@media ${TOUCH_OR_SMALL_QUERY}` as const
-/** Every focusable text surface, incl. CodeMirror and the xterm helper textarea whose own styles would undercut the floor. */
+/** Every focusable text surface, incl. CodeMirror whose own styles would undercut the floor. */
 export const NO_ZOOM_SELECTOR =
-  'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea, select, [contenteditable]:not([contenteditable=false]), .cm-editor, .cm-content, .xterm .xterm-helper-textarea'
+  'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea, select, [contenteditable]:not([contenteditable=false]), .cm-editor, .cm-content'
 /**
  * MUI modal roots render to body as position:fixed against the layout viewport, which iOS does not shrink for the
  * on-screen keyboard; on touch or small viewports they take the visible area that useVisualViewport writes (unset: the
@@ -223,7 +222,7 @@ export const theme = createTheme({
       styleOverrides: {
         html: { WebkitTextSizeAdjust: '100%', textSizeAdjust: '100%' },
         body: { fontVariantNumeric: 'tabular-nums', backgroundColor: TOKENS.bgCanvas },
-        // safety net: per-field sx, CodeMirror theme classes and xterm inline styles cannot undercut the floor
+        // safety net: per-field sx, CodeMirror theme classes cannot undercut the floor
         [TOUCH_OR_SMALL]: { [NO_ZOOM_SELECTOR]: { fontSize: `${NO_ZOOM_INPUT_PX}px !important` } },
       },
     },
@@ -294,9 +293,6 @@ export const theme = createTheme({
         // the Switch root clips the ::after (overflow hidden): the effective touch area is the root plus its FormControlLabel
         switchBase: { [COARSE]: hitBox44 },
       },
-    },
-    MuiTreeItem: {
-      styleOverrides: { content: { [COARSE]: { minHeight: TOUCH_TARGET_PX } } },
     },
     MuiTableRow: {
       styleOverrides: { hover: { [COARSE]: { height: TOUCH_TARGET_PX } } },

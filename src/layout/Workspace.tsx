@@ -1,4 +1,4 @@
-/** The three-panel workspace of one session: files, chat and terminal side by side with draggable separators. */
+/** The workspace of one session: the progress panel (when given) and chat side by side with draggable separators. */
 import CloseFullscreen from '@mui/icons-material/CloseFullscreen'
 import FilterNone from '@mui/icons-material/FilterNone'
 import Minimize from '@mui/icons-material/Minimize'
@@ -20,12 +20,12 @@ import { useLayout } from './useLayout'
 
 export interface WorkspaceProps {
   sessionId: string
-  files: ReactNode
+  /** Left progress panel; without it the workspace is the chat alone. */
+  progress?: ReactNode
   chat: ReactNode
-  terminal: ReactNode
 }
 
-const TITLES: Record<PanelName, string> = { files: 'Files', chat: 'Chat', terminal: 'Terminal' }
+const TITLES: Record<PanelName, string> = { progress: 'Progress', chat: 'Chat' }
 /** Width in pixels of a minimized panel's strip. */
 const STRIP_WIDTH = 40
 
@@ -126,7 +126,7 @@ function Phone({ slots }: { slots: Record<PanelName, ReactNode> }) {
 
 function Desktop({ layout, onLayout, slots }: { layout: PanelLayout; onLayout: (next: PanelLayout) => void; slots: Record<PanelName, ReactNode> }) {
   const group = useRef<GroupImperativeHandle | null>(null)
-  const panels = useRef<Record<PanelName, PanelImperativeHandle | null>>({ files: null, chat: null, terminal: null })
+  const panels = useRef<Record<PanelName, PanelImperativeHandle | null>>({ progress: null, chat: null })
   const [initial] = useState(() => normalisedSizes(layout.sizes))
 
   // Drive the library from the layout state: collapse and expand to match, then snap to the stored sizes when nothing is minimized.
@@ -178,12 +178,20 @@ function Desktop({ layout, onLayout, slots }: { layout: PanelLayout; onLayout: (
   )
 }
 
-function SessionWorkspace({ sessionId, files, chat, terminal }: WorkspaceProps) {
+function ChatOnly({ sessionId, chat }: { sessionId: string; chat: ReactNode }) {
+  return (
+    <Box data-testid="workspace" data-session={sessionId} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <Box sx={{ flexGrow: 1, minHeight: 0, minWidth: 0, overflow: 'auto' }}>{chat}</Box>
+    </Box>
+  )
+}
+
+function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
   const key = layoutKey(sessionId)
   const [layout, setLayout] = useState<PanelLayout>(() => parseLayout(loadJson<unknown>(key, null)))
   const layoutClass = useLayout()
   useEffect(() => saveJson(key, serialiseLayout(layout)), [key, layout])
-  const slots = { files, chat, terminal }
+  const slots = { progress, chat }
   return (
     <Box data-testid="workspace" data-session={sessionId} sx={{ height: '100%', minHeight: 0 }}>
       {layoutClass === 'phone' ? <Phone slots={slots} /> : <Desktop layout={layout} onLayout={setLayout} slots={slots} />}
@@ -194,10 +202,10 @@ function SessionWorkspace({ sessionId, files, chat, terminal }: WorkspaceProps) 
 /**
  * The workspace of one session. Its layout is kept per session in the browser and restored when the session is shown again.
  * @param sessionId - the session whose layout is stored under `orch:layout:<sessionId>`.
- * @param files - slot for the filesystem panel.
+ * @param progress - slot for the progress panel; omitted, the workspace shows the chat only.
  * @param chat - slot for the chat panel.
- * @param terminal - slot for the terminal panel.
  */
 export function Workspace(props: WorkspaceProps) {
+  if (props.progress == null) return <ChatOnly key={props.sessionId} sessionId={props.sessionId} chat={props.chat} />
   return <SessionWorkspace key={props.sessionId} {...props} />
 }

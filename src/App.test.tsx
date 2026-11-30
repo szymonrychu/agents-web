@@ -23,7 +23,6 @@ const tasksApi = vi.hoisted(() => ({ listTasks: vi.fn(), answerDecision: vi.fn()
 vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), ...api, statusStreamUrl: () => '/api/v1/stream' }))
 vi.mock('./proposals/api', () => proposals)
 vi.mock('./tasks/api', async (orig) => ({ ...(await orig<typeof import('./tasks/api')>()), ...tasksApi }))
-vi.mock('./api/terminals', async (orig) => ({ ...(await orig<typeof import('./api/terminals')>()), listTerminals: async () => ({ terminals: [], unavailable_agents: [] }) }))
 vi.mock('./api/stream', async (orig) => ({
   ...(await orig<typeof import('./api/stream')>()),
   openStream: (_url: string, opts: StreamOptions) => {
@@ -268,21 +267,11 @@ describe('App', () => {
     const workspaces = () => screen.queryAllByTestId('workspace').map((w) => w.getAttribute('data-session'))
     expect(workspaces()).toEqual(['c1'])
     const main = screen.getByRole('main')
-    expect(within(main).getByRole('button', { name: 'Minimize Files' })).toBeTruthy()
-    expect(within(main).getByRole('button', { name: 'Minimize Chat' })).toBeTruthy()
-    expect(within(main).getByRole('button', { name: 'Minimize Terminal' })).toBeTruthy()
     expect(within(main).getByRole('heading', { name: 'alpha' })).toBeTruthy()
     fireEvent.click(tabs()[1])
     expect(workspaces()).toEqual(['c2'])
     expect(within(main).queryByRole('heading', { name: 'alpha' })).toBeNull()
     expect(within(main).getByRole('heading', { name: 'beta' })).toBeTruthy()
-    // The layout of the tab left behind is remembered for when it is shown again.
-    fireEvent.click(within(main).getByRole('button', { name: 'Minimize Files' }))
-    fireEvent.click(tabs()[0])
-    expect(workspaces()).toEqual(['c1'])
-    expect(within(main).getByRole('button', { name: 'Minimize Files' })).toBeTruthy()
-    fireEvent.click(tabs()[1])
-    expect(within(main).getByRole('button', { name: 'Restore Files' })).toBeTruthy()
   })
 
   test('top_bar_on_phone_layout', async () => {

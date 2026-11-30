@@ -11,7 +11,6 @@ import { DiscardSessionDialog } from './sessions/DiscardSessionDialog'
 import { InitScriptsDialog } from './sessions/InitScriptsDialog'
 import { PermissionModeDialog } from './sessions/PermissionModeDialog'
 import { NewSessionDialog } from './sessions/NewSessionDialog'
-import { FilesPanel } from './files/FilesPanel'
 import type { SessionView } from './api/client'
 import { TopBar } from './layout/TopBar'
 import { Workspace } from './layout/Workspace'
@@ -19,7 +18,6 @@ import { sortedAgents, useSessions } from './ribbon/useSessions'
 import { lastTalkedSuperleader, orderSessions } from './ribbon/orderSessions'
 import { menuEntries } from './backends/registry'
 import { getConfig } from './config/backends'
-import { TerminalPanel } from './terminal/TerminalPanel'
 import { TOKENS } from './theme'
 import { ProposalReviewDialog } from './proposals/ProposalReviewDialog'
 import type { ProposalView } from './proposals/api'
@@ -128,9 +126,7 @@ function SessionsShell() {
           <Box sx={{ flexGrow: 1, minHeight: 0 }}>
             <Workspace
               sessionId={selected.session.id}
-              files={<FilesPanel sessionId={selected.session.id} />}
               chat={<ChatView session={selected.session} agents={sortedAgents(selected)} />}
-              terminal={<TerminalPanel session={selected.session} agents={sortedAgents(selected)} />}
             />
           </Box>
         ) : (

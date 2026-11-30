@@ -1,12 +1,12 @@
 /**
- * Pure layout state of one session workspace: three panel sizes (percent) and which panels are minimized.
+ * Pure layout state of one session workspace: two panel sizes (percent) and which panels are minimized.
  * Every function returns a new layout, or the same object when the request changes nothing.
  */
-export const PANELS = ['files', 'chat', 'terminal'] as const
+export const PANELS = ['progress', 'chat'] as const
 export type PanelName = (typeof PANELS)[number]
-export type Sizes = [number, number, number]
+export type Sizes = [number, number]
 
-export const DEFAULT_SIZES: Sizes = [25, 45, 30]
+export const DEFAULT_SIZES: Sizes = [30, 70]
 
 /** The part of a layout that maximize remembers. */
 export interface Snapshot {
@@ -31,7 +31,7 @@ export function minimize(l: PanelLayout, p: PanelName): PanelLayout {
   return { sizes: l.sizes, collapsed: new Set([...l.collapsed, p]), before: null }
 }
 
-/** Expand `p` and collapse the other two, remembering the layout to return to. */
+/** Expand `p` and collapse the other, remembering the layout to return to. */
 export function maximize(l: PanelLayout, p: PanelName): PanelLayout {
   const others = PANELS.filter((q) => q !== p)
   if (l.collapsed.size === others.length && !l.collapsed.has(p)) return l
@@ -69,7 +69,7 @@ export function resize(l: PanelLayout, sizes: ReadonlyArray<number | null>, coll
 
 /** The sizes scaled to add up to 100, as the panel library expects. */
 export function normalisedSizes(sizes: Sizes): Sizes {
-  const total = sizes[0] + sizes[1] + sizes[2]
+  const total = sizes[0] + sizes[1]
   return sizes.map((s) => (s * 100) / total) as Sizes
 }
 
