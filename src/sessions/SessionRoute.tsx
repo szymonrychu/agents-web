@@ -10,6 +10,7 @@ import { SessionsPage } from './SessionsPage'
 
 /** What the layout route hands the session routes through its Outlet. */
 export interface SessionsOutlet {
+  /** Every session, unfiltered by project: a path names a session whatever project is selected. */
   state: SessionsState
   /** Navigates (push) to the session's page. */
   show: (id: string) => void
@@ -33,7 +34,7 @@ export function SessionRoute() {
   const { ref } = useParams()
   const { state, dismiss } = useOutletContext<SessionsOutlet>()
   const entry = findSession(state.sessions, ref)
-  if (!entry) return state.loaded && !state.error ? <NotFound /> : null
+  if (!entry) return state.loaded ? <NotFound /> : null
   if (entry.discarded) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

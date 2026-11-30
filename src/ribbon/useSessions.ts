@@ -128,5 +128,6 @@ export function useSessions(project: string | null = null) {
   const dismiss = useCallback((id: string) => dispatch({ type: 'dismiss', id }), [])
   /** Applies a session returned by a REST call without waiting for the stream. */
   const update = useCallback((session: SessionView) => dispatch({ type: 'session_status', session }), [])
-  return { state: visible, sessions: sortedSessions(visible), dismiss, update }
+  /** `all` is every session the stream delivered, for resolving a session the URL names whatever the project. */
+  return { state: visible, all: state, sessions: sortedSessions(visible), dismiss, update }
 }

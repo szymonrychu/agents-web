@@ -1,5 +1,5 @@
-import Box from '@mui/material/Box'
 import { Route, Routes } from 'react-router'
+import { RouteBox } from '../layout/RouteBox'
 import { MindmapsPage } from './MindmapsPage'
 import { mapPath } from './paths'
 
@@ -7,9 +7,9 @@ export { mapPath }
 
 function Page() {
   return (
-    <Box data-testid="mindmaps-route" sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}>
+    <RouteBox data-testid="mindmaps-route">
       <MindmapsPage />
-    </Box>
+    </RouteBox>
   )
 }
 

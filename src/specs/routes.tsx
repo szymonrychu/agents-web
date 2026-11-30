@@ -1,5 +1,5 @@
-import Box from '@mui/material/Box'
 import { NotFound } from '../layout/NotFound'
+import { RouteBox } from '../layout/RouteBox'
 import { Route, Routes, useParams } from 'react-router'
 import { DocumentPage } from './DocumentPage'
 import { SpecPage } from './SpecPage'
@@ -11,18 +11,18 @@ export { docPath, specPath }
 function SpecRoute() {
   const { key = '' } = useParams()
   return (
-    <Box data-testid="spec-route" data-key={key} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <RouteBox data-testid="spec-route" data-key={key}>
       <SpecPage key={key} specKey={key} />
-    </Box>
+    </RouteBox>
   )
 }
 
 function DocRoute() {
   const { key = '', '*': path = '' } = useParams()
   return (
-    <Box data-testid="doc-route" data-key={key} data-path={path} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <RouteBox data-testid="doc-route" data-key={key} data-path={path}>
       <DocumentPage key={`${key}/${path}`} specKey={key} path={path} />
-    </Box>
+    </RouteBox>
   )
 }
 
@@ -30,7 +30,7 @@ function DocRoute() {
 export function SpecsRoute() {
   return (
     <Routes>
-      <Route index element={<Box data-testid="specs-list-route" sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}><SpecsPage /></Box>} />
+      <Route index element={<RouteBox data-testid="specs-list-route"><SpecsPage /></RouteBox>} />
       <Route path=":key" element={<SpecRoute />} />
       <Route path=":key/doc/*" element={<DocRoute />} />
       <Route path="*" element={<NotFound />} />

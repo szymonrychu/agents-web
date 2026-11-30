@@ -453,6 +453,21 @@ describe('App', () => {
     expect(await screen.findByLabelText('Type the slug to confirm')).toBeTruthy()
   })
 
+  test('a created session opens its page at once, without a not-found flash before the stream delivers it', async () => {
+    const router = mountRouter('/sessions/alpha')
+    await waitFor(() => expect(tabs()).toHaveLength(2))
+    const created = { ...session('c5', 'zeta'), preset_id: 'p-default', preset_name: 'Default' }
+    api.createSession.mockResolvedValue(created)
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    fireEvent.change(await screen.findByLabelText('Slug'), { target: { value: 'zeta' } })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Preset' }).textContent).toBe('Default'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(screen.queryByLabelText('Slug')).toBeNull())
+    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'zeta' })).toBeTruthy()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+    expect(where(router)).toBe('/sessions/zeta')
+  })
+
   test('restart_from_top_bar_confirms_and_posts', async () => {
     api.restartSession.mockResolvedValue({ command_ids: [1] })
     mount()
@@ -500,6 +515,19 @@ describe('section routes', () => {
     mount(path)
     await waitFor(() => expect(tabs()).toHaveLength(2))
     expect(screen.getByTestId('not-found')).toBeTruthy()
+  })
+
+  test('a path opens a live session outside the selected project', async () => {
+    api.listSessions.mockResolvedValue([{ ...session('c1', 'alpha'), project: 'other' }, { ...session('c2', 'beta'), project: 'default' }])
+    mount('/sessions/alpha?project=default')
+    expect(await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })).toBeTruthy()
+    expect(screen.queryByTestId('not-found')).toBeNull()
+  })
+
+  test('an unknown session renders not found when the sessions failed to load', async () => {
+    api.listSessions.mockRejectedValue(new Error('boom'))
+    mount('/sessions/nope')
+    expect(await screen.findByTestId('not-found')).toBeTruthy()
   })
 
   test('selecting sessions pushes history; Back and Forward walk them, keeping ?project=', async () => {

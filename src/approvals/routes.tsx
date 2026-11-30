@@ -1,6 +1,6 @@
-import Box from '@mui/material/Box'
 import { Route, Routes, useParams } from 'react-router'
 import { NotFound } from '../layout/NotFound'
+import { RouteBox } from '../layout/RouteBox'
 import { ApprovalPage } from './ApprovalPage'
 import { ApprovalsPage } from './ApprovalsPage'
 
@@ -13,7 +13,7 @@ function ApprovalRoute() {
 export function ApprovalsRoute() {
   return (
     <Routes>
-      <Route index element={<Box data-testid="approvals-route" sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}><ApprovalsPage /></Box>} />
+      <Route index element={<RouteBox data-testid="approvals-route"><ApprovalsPage /></RouteBox>} />
       <Route path=":id" element={<ApprovalRoute />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

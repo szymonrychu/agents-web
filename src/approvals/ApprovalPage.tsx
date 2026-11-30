@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
 import { Link as RouterLink } from 'react-router'
@@ -13,18 +13,23 @@ import { listApprovals, type Approval } from './api'
 export function ApprovalPage({ id }: { id: number }) {
   const [items, setItems] = useState<Approval[] | null>(null)
   const [error, setError] = useState<Error | null>(null)
-  const load = useCallback(async () => {
-    try {
-      setItems((await listApprovals({ status: 'all' })).items)
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e : new Error(String(e)))
-    }
-  }, [])
+  const [reload, setReload] = useState(0)
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the approvals on mount
-    void load()
-  }, [load])
+    let cancelled = false
+    listApprovals({ status: 'all' }).then(
+      (r) => {
+        if (cancelled) return
+        setItems(r.items)
+        setError(null)
+      },
+      (e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e : new Error(String(e)))
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [reload])
 
   const approval = items?.find((a) => a.id === id)
   if (items !== null && !approval) return <NotFound />
@@ -35,7 +40,7 @@ export function ApprovalPage({ id }: { id: number }) {
       {approval && (
         <>
           <Link component={RouterLink} to={taskPath(approval.task_key)}>{approval.task_title}</Link>
-          <ApprovalCard taskKey={approval.task_key} decision={approval} onChanged={() => void load()} />
+          <ApprovalCard taskKey={approval.task_key} decision={approval} onChanged={() => setReload((n) => n + 1)} />
         </>
       )}
     </Box>
