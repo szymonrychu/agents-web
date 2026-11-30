@@ -20,9 +20,11 @@ export function PlanUsageGauges() {
       {SHOWN.map((key) => {
         const w = windows[key]
         if (!w) return null
-        const name = `${WINDOW_NAMES[key]} plan usage ${Math.round(w.percent)}%`
+        const pct = Math.min(100, Math.max(0, Math.round(w.percent)))
+        const name = `${WINDOW_NAMES[key]} plan usage ${pct}%`
+        const tip = `${WINDOW_NAMES[key]}: ${pct}%, resets ${utc(w.resets_at)}${w.stale ? ' (stale)' : ''}`
         return (
-          <Tooltip key={key} title={`${WINDOW_NAMES[key]}: ${Math.round(w.percent)}%, resets ${utc(w.resets_at)}`}>
+          <Tooltip key={key} title={tip}>
             <ButtonBase aria-label={name} onClick={() => navigate(settingsPath('usage'))} sx={{ borderRadius: '50%' }}>
               <ContextGauge value={w.percent} label={name} />
             </ButtonBase>

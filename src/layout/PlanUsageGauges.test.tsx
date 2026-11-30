@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -31,6 +31,16 @@ test('show the percent of each window, with its name and reset time in the toolt
   expect((await screen.findByRole('tooltip')).textContent).toBe('Weekly: 61%, resets 2026-11-02 12:00 UTC')
 })
 
+test.each([
+  [false, 'Weekly: 61%, resets 2026-11-02 12:00 UTC'],
+  [true, 'Weekly: 61%, resets 2026-11-02 12:00 UTC (stale)'],
+])('the tooltip reflects stale=%s', async (stale, text) => {
+  api.getCurrent.mockResolvedValue(view({ seven_day: win(61, { stale }) }))
+  mount()
+  await userEvent.hover(await screen.findByRole('button', { name: 'Weekly plan usage 61%' }))
+  expect((await screen.findByRole('tooltip')).textContent).toBe(text)
+})
+
 test('a click opens the usage section', async () => {
   mount()
   await userEvent.click(await screen.findByRole('button', { name: '5-hour plan usage 37%' }))
@@ -45,13 +55,14 @@ test('the 5-hour gauge is absent when that window is absent', async () => {
 })
 
 test.each([
-  ['usage is disabled', () => api.usageEnabled.mockReturnValue(false)],
-  ['the usage call fails', () => api.getCurrent.mockRejectedValue(new Error('down'))],
-  ['there is no data', () => api.getCurrent.mockResolvedValue(view({}))],
-])('shows nothing when %s', async (_name, arrange) => {
+  ['usage is disabled', false, () => api.usageEnabled.mockReturnValue(false)],
+  ['the usage call fails', true, () => api.getCurrent.mockRejectedValue(new Error('down'))],
+  ['there is no data', true, () => api.getCurrent.mockResolvedValue(view({}))],
+])('shows nothing when %s', async (_name, called, arrange) => {
   arrange()
   mount()
-  await new Promise((r) => setTimeout(r, 20))
+  if (called) await waitFor(() => expect(api.getCurrent).toHaveBeenCalled())
+  await act(async () => {})
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
 })
