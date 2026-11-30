@@ -87,6 +87,10 @@ current="client route fallback"
 expect_status 200 "$base/sessions/abc/agents/1"
 expect_body_has "<html"
 expect_header cache-control "no-cache"
+for p in /sessions/x /settings/vault /settings/vault/x /specs/S-1; do
+  expect_status 200 "$base$p"
+  expect_body_has "<html"
+done
 expect_status 404 "$base/assets/missing.js"
 
 current="unknown api path is json 404"
