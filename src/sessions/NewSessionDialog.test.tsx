@@ -169,4 +169,24 @@ describe('NewSessionDialog', () => {
     expect(field.closest('.MuiFormControl-root')?.querySelector('label')?.textContent).toBe(label)
     expect(onCreated).not.toHaveBeenCalled()
   })
+
+  test('a refusal naming a field the editor does not show goes to the general alert', async () => {
+    api.createSession.mockRejectedValue(new ApiError(422, 'override_field_not_allowed', 'not overridable here: wrapper', { fields: ['wrapper'] }))
+    wrap(<NewSessionDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
+    await waitFor(() => expect(presetSelect().textContent).toBe('Default'))
+    await userEvent.type(screen.getByLabelText('Model'), 'x')
+    await userEvent.click(create())
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/override_field_not_allowed: not overridable here: wrapper/)
+  })
+
+  test('overrides_replicas_above_max lands on the replica fields that were set', async () => {
+    api.createSession.mockRejectedValue(new ApiError(422, 'overrides_replicas_above_max', 'replicas 5 exceeds 2'))
+    wrap(<NewSessionDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
+    await waitFor(() => expect(presetSelect().textContent).toBe('Default'))
+    await userEvent.type(screen.getByLabelText('Max replicas'), '2')
+    await userEvent.click(create())
+    const field = await screen.findByText(/overrides_replicas_above_max/)
+    expect(field.closest('.MuiFormControl-root')?.querySelector('label')?.textContent).toBe('Max replicas')
+  })
 })

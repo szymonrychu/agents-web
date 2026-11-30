@@ -14,8 +14,7 @@ import type { SessionView, CreateSession, PresetView } from '../api/client'
 import { useProject } from '../projects/ProjectContext'
 import { ProjectField } from '../projects/ProjectField'
 import { OverridesEditor } from '../common/OverridesEditor'
-import { overrideFieldErrors } from '../common/overrides'
-import type { Overrides } from '../common/overrides'
+import { useOverridesField } from '../common/useOverridesField'
 import { MAX_SLUG } from './sessionSpecForm'
 
 export interface NewSessionDialogProps {
@@ -34,7 +33,7 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
   const [slug, setSlug] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [overrides, setOverrides] = useState<{ value: Overrides | null; valid: boolean; errors: Record<string, string> | null }>({ value: null, valid: true, errors: null })
+  const overrides = useOverridesField()
 
   useEffect(() => {
     let cancelled = false
@@ -69,9 +68,7 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
       const body: CreateSession = { preset_id: presetId, project, ...(slug !== '' && { slug }), ...(overrides.value && { overrides: overrides.value }) }
       onCreated(await createSession(body))
     } catch (e) {
-      const fields = overrideFieldErrors(e)
-      if (fields) setOverrides((o) => ({ ...o, errors: fields }))
-      else setError(message(e))
+      if (!overrides.handleError(e)) setError(message(e))
     } finally {
       setBusy(false)
     }
@@ -100,7 +97,7 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
           />
           <OverridesEditor
             value={null} presetSpec={presets.find((p) => p.id === presetId)?.spec}
-            onChange={(value, valid) => setOverrides({ value, valid, errors: null })} serverErrors={overrides.errors}
+            onChange={overrides.onChange} serverErrors={overrides.errors}
           />
         </Box>
       </DialogContent>

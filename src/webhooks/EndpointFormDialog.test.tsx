@@ -338,6 +338,17 @@ describe('overrides', () => {
     expect(api.patchEndpoint.mock.calls[1][1]).toMatchObject({ overrides: null })
   })
 
+  test('stored overrides without empty groups are not sent again after an unrelated edit', async () => {
+    api.patchEndpoint.mockResolvedValue(created())
+    const u = userEvent.setup()
+    mount({ mode: 'edit', endpoint: view({ overrides: { resources: { requests: { cpu: '1' } } } }) })
+    await u.clear(screen.getByLabelText('Suffix'))
+    await u.type(screen.getByLabelText('Suffix'), 'renamed')
+    await u.click(button('Save'))
+    await waitFor(() => expect(api.patchEndpoint).toHaveBeenCalledTimes(1))
+    expect(api.patchEndpoint.mock.calls[0][1]).toEqual({ suffix: 'renamed' })
+  })
+
   test('clone has no editor and says the overrides are copied', () => {
     mount({ mode: 'clone', endpoint: view({ overrides: SET }) })
     expect(screen.queryByLabelText('Replicas')).toBeNull()

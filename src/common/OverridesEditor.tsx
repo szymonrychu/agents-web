@@ -1,14 +1,14 @@
 /** One field per overridable session key: blank inherits the preset, whose value shows as the placeholder. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { listPresets } from '../api/client'
+import type { PresetView } from '../api/client'
 import { QUOTA_FIELD_LABELS } from '../usage/quotaLabels'
-import { draftErrors, draftFromOverrides, overridesFromDraft } from './overrides'
+import { draftErrors, draftFromOverrides, overridesFromDraft, sameOverrides } from './overrides'
 import type { Overrides, OverridesDraft } from './overrides'
 
 export interface OverridesEditorProps {
@@ -22,31 +22,36 @@ export interface OverridesEditorProps {
   disabled?: boolean
 }
 
-/** The raw spec of a preset, for the placeholders; null while unknown. */
-export function usePresetSpec(presetId: string | null | undefined): Record<string, unknown> | null {
-  const [found, setFound] = useState<{ id: string; spec: Record<string, unknown> | null } | null>(null)
-  useEffect(() => {
-    if (!presetId) return
-    let live = true
-    listPresets().then((all) => { if (live) setFound({ id: presetId, spec: all.find((p) => p.id === presetId)?.spec ?? null }) }, () => {})
-    return () => { live = false }
-  }, [presetId])
-  return found && found.id === presetId ? found.spec : null
+/** The raw specs of the presets a PresetSelect loaded, for the placeholders: pass `onLoaded` to the select, read `specOf`. */
+export function usePresetSpecs(): { onLoaded: (presets: PresetView[]) => void; specOf: (presetId: string | null | undefined) => Record<string, unknown> | null } {
+  const [presets, setPresets] = useState<PresetView[]>([])
+  return { onLoaded: setPresets, specOf: (id) => (id ? (presets.find((p) => p.id === id)?.spec as Record<string, unknown> | undefined) ?? null : null) }
 }
 
+/** The scalar at `path` in the preset spec, as text; undefined for an empty path, a missing value or a nested object. */
 const at = (spec: Record<string, unknown> | null | undefined, ...path: string[]): string | undefined => {
+  if (path.length === 0) return undefined
   let cur: unknown = spec
   for (const key of path) cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[key] : undefined
-  return cur === undefined || cur === null ? undefined : String(cur)
+  return cur === undefined || cur === null || typeof cur === 'object' ? undefined : String(cur)
 }
 
 export function OverridesEditor({ value, presetSpec, onChange, serverErrors, disabled }: OverridesEditorProps) {
   const [draft, setDraft] = useState<OverridesDraft>(() => draftFromOverrides(value))
   const errors = draftErrors(draft)
+  // controlled by `value`: a value the editor did not emit itself (a load, a save's reply) replaces the draft
+  const emitted = useRef(value)
+  useEffect(() => {
+    if (sameOverrides(value, emitted.current)) return
+    emitted.current = value
+    setDraft(draftFromOverrides(value))
+  }, [value])
   const set = (patch: Partial<OverridesDraft>) => {
     const next = { ...draft, ...patch }
+    const out = overridesFromDraft(next)
+    emitted.current = out
     setDraft(next)
-    onChange(overridesFromDraft(next), Object.keys(draftErrors(next)).length === 0)
+    onChange(out, Object.keys(draftErrors(next)).length === 0)
   }
   const field = (key: keyof OverridesDraft, label: string, path: string[], opts: { server?: string; multiline?: boolean } = {}) => {
     const { server = '-', multiline = false } = opts
@@ -54,7 +59,7 @@ export function OverridesEditor({ value, presetSpec, onChange, serverErrors, dis
     <TextField
       size="small" label={label} value={draft[key] as string} disabled={disabled || (key === 'startPrompt' && draft.noStartPrompt)}
       onChange={(e) => set({ [key]: e.target.value })} multiline={multiline} minRows={multiline ? 2 : undefined}
-      placeholder={at(presetSpec, ...path)} error={Boolean(errors[key] ?? serverErrors?.[server])} helperText={errors[key] ?? serverErrors?.[server]}
+      placeholder={key === 'startPrompt' && draft.noStartPrompt ? undefined : at(presetSpec, ...path)} error={Boolean(errors[key] ?? serverErrors?.[server])} helperText={errors[key] ?? serverErrors?.[server]}
       slotProps={{ inputLabel: { shrink: true } }} fullWidth
     />
     )
@@ -72,7 +77,7 @@ export function OverridesEditor({ value, presetSpec, onChange, serverErrors, dis
       </Box>
       {field('startPrompt', 'Start prompt', ['start_prompt'], { server: 'start_prompt', multiline: true })}
       <FormControlLabel
-        control={<Checkbox size="small" checked={draft.noStartPrompt} disabled={disabled} onChange={(e) => set({ noStartPrompt: e.target.checked })} />}
+        control={<Checkbox size="small" checked={draft.noStartPrompt} disabled={disabled} onChange={(e) => set(e.target.checked ? { noStartPrompt: true, startPrompt: '' } : { noStartPrompt: false })} />}
         label="No start prompt"
       />
       {field('startPromptAppend', 'Start prompt append', [], { server: 'start_prompt_append', multiline: true })}

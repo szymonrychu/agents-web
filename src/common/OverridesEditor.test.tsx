@@ -57,7 +57,7 @@ test('stored overrides fill the fields and the preset values are the placeholder
   expect(input('CPU request').value).toBe('1')
   expect(input('Model').placeholder).toBe('opus')
   expect(input('Max replicas').placeholder).toBe('5')
-  expect(input('Start prompt').placeholder).toBe('Base prompt')
+  expect(input('Start prompt').placeholder).toBe('') // stored "no start prompt" hides the preset's prompt
   expect(input('Memory limit').placeholder).toBe('8Gi')
 })
 
@@ -66,4 +66,38 @@ test('a malformed number is reported invalid and shows a field error', async () 
   await userEvent.setup().type(input('Replicas'), 'two')
   expect(last()[1]).toBe(false)
   expect(screen.getByText(/Replicas must be a whole number/)).toBeTruthy()
+})
+
+test('no placeholder reads as an object', () => {
+  mount(null, { model: 'opus', resources: { requests: { cpu: '1' } }, usage_quota: { five_hour_pct: 10 } })
+  const placeholders = screen.getAllByRole('textbox').map((el) => (el as HTMLInputElement).placeholder)
+  expect(placeholders.filter((p) => p.includes('object'))).toEqual([])
+  expect(input('Start prompt append').placeholder).toBe('')
+})
+
+test('checking no start prompt clears the typed text and the placeholder', async () => {
+  mount(null, { start_prompt: 'Base prompt' })
+  const u = userEvent.setup()
+  await u.type(input('Start prompt'), 'hello')
+  await u.click(screen.getByLabelText('No start prompt'))
+  expect(input('Start prompt').value).toBe('')
+  expect(input('Start prompt').placeholder).toBe('')
+  await u.click(screen.getByLabelText('No start prompt'))
+  expect(input('Start prompt').placeholder).toBe('') // stored "no start prompt" hides the preset's prompt
+})
+
+test('whitespace-only stored prompts round-trip unchanged', async () => {
+  const { last } = mount({ start_prompt: '  ', start_prompt_append: '\n' })
+  await userEvent.setup().type(input('Model'), 'x')
+  expect(last()[0]).toEqual({ start_prompt: '  ', start_prompt_append: '\n', model: 'x' })
+})
+
+test('a new value from the parent replaces the fields', () => {
+  const onChange = vi.fn()
+  const ui = (value: Overrides | null) => <ThemeProvider theme={theme}><OverridesEditor value={value} onChange={onChange} /></ThemeProvider>
+  const { rerender } = render(ui({ model: 'a' }))
+  expect(input('Model').value).toBe('a')
+  rerender(ui({ model: 'b', replicas: 3 }))
+  expect(input('Model').value).toBe('b')
+  expect(input('Replicas').value).toBe('3')
 })

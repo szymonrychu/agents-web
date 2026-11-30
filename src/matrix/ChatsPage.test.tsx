@@ -132,6 +132,24 @@ describe('ChatsPage', () => {
     expect(api.setRoomSettings).toHaveBeenLastCalledWith('!a', { preset_id: null, trigger: 'mention', agents_may_initiate: false, anonymize_names: false, agent_aliases: [], agents_may_send_files: false })
   })
 
+  test('room override placeholders follow the preset chosen in the drawer', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    rooms[0] = { ...rooms[0], effective_preset_id: 'p1' }
+    client.listPresets.mockResolvedValue([
+      { id: 'p1', name: 'Preset One', is_default: false, project: 'agents', spec: { effort: 'high' } },
+      { id: 'p2', name: 'Preset Two', is_default: false, project: 'agents', spec: { effort: 'low' } },
+    ])
+    mount()
+    await flush()
+    await user.click(screen.getByText('Alice DM'))
+    await flush()
+    const drawer = screen.getByRole('dialog')
+    expect((within(drawer).getByLabelText('Effort') as HTMLInputElement).placeholder).toBe('high')
+    await user.click(within(drawer).getByRole('combobox', { name: 'Preset' }))
+    await user.click(screen.getByRole('option', { name: 'Preset Two' }))
+    expect((within(drawer).getByLabelText('Effort') as HTMLInputElement).placeholder).toBe('low')
+  })
+
   test('room overrides: unchanged are omitted, set ones sent, cleared ones sent as an empty object', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const SET = { model: 'haiku', usage_quota: { seven_day_pct: 30 } }

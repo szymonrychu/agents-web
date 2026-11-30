@@ -11,9 +11,9 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../api/client'
 import TemplateEditor, { type TemplatePreview } from '../editor/TemplateEditor'
-import { OverridesEditor, usePresetSpec } from '../common/OverridesEditor'
-import { overrideFieldErrors, overridesOf } from '../common/overrides'
-import type { Overrides } from '../common/overrides'
+import { OverridesEditor, usePresetSpecs } from '../common/OverridesEditor'
+import { overridesOf } from '../common/overrides'
+import { useOverridesField } from '../common/useOverridesField'
 import { ChainTargetsSelect, FormError, PresetSelect } from '../triggers'
 import { createSchedule, previewSchedule, updateSchedule } from './api'
 import type { ScheduleView } from './api'
@@ -69,9 +69,8 @@ export function ScheduleForm({ schedule, onSaved, onCancel }: ScheduleFormProps)
   const [saveErrors, setSaveErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
-  const [overrides, setOverrides] = useState<{ value: Overrides | null; valid: boolean }>({ value: overridesOf(schedule?.session_overrides), valid: true })
-  const [overrideErrors, setOverrideErrors] = useState<Record<string, string> | null>(null)
-  const presetSpec = usePresetSpec(presetId)
+  const overrides = useOverridesField(overridesOf(schedule?.session_overrides))
+  const presets = usePresetSpecs()
   const zones = useMemo(() => timezones(), [])
 
   const previewKey = `${timezone}\n${cron.trim()}`
@@ -124,15 +123,15 @@ export function ScheduleForm({ schedule, onSaved, onCancel }: ScheduleFormProps)
     setBusy(true)
     setSaveErrors({})
     setFormError(null)
-    setOverrideErrors(null)
+    overrides.clearErrors()
     try {
       onSaved(schedule ? await updateSchedule(schedule.id, body) : await createSchedule(body))
     } catch (e) {
       const field = e instanceof ApiError ? FIELD_OF_CODE[e.code] : undefined
-      const refused = overrideFieldErrors(e)
-      if (refused) setOverrideErrors(refused)
-      else if (field) setSaveErrors({ [field]: (e as Error).message })
-      else setFormError(e)
+      if (!overrides.handleError(e)) {
+        if (field) setSaveErrors({ [field]: (e as Error).message })
+        else setFormError(e)
+      }
       setBusy(false)
     }
   }
@@ -162,7 +161,7 @@ export function ScheduleForm({ schedule, onSaved, onCancel }: ScheduleFormProps)
         </Box>
       )}
       <Box>
-        <PresetSelect value={presetId} onChange={edit('preset', setPresetId)} />
+        <PresetSelect value={presetId} onChange={edit('preset', setPresetId)} onLoaded={presets.onLoaded} />
         {err('preset') && <FormHelperText error>{err('preset')}</FormHelperText>}
       </Box>
       <TemplateEditor
@@ -172,8 +171,7 @@ export function ScheduleForm({ schedule, onSaved, onCancel }: ScheduleFormProps)
         {err('prompt') ?? `Jinja2, sent to the agent on each fire. Variables: ${PROMPT_VARIABLES.map((v) => `{{ ${v} }}`).join(', ')} (fired_at is ISO 8601, in the schedule's timezone).`}
       </FormHelperText>
       <OverridesEditor
-        value={overrides.value} presetSpec={presetSpec} serverErrors={overrideErrors}
-        onChange={(value, ok) => { setOverrides({ value, valid: ok }); setOverrideErrors(null) }}
+        value={overrides.value} presetSpec={presets.specOf(presetId)} serverErrors={overrides.errors} onChange={overrides.onChange}
       />
       <ChainTargetsSelect value={thenIds} onChange={edit(null, setThenIds)} excludeId={schedule?.id} />
       <FormControlLabel control={<Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />} label="Enabled" />

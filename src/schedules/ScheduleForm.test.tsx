@@ -360,6 +360,12 @@ describe('overrides', () => {
     expect(api.updateSchedule.mock.calls[0][1].session_overrides).toEqual(SET)
   })
 
+  test('the preset list is fetched once for the select and the placeholders', async () => {
+    mount()
+    await waitFor(() => expect(client.listPresets).toHaveBeenCalled())
+    expect(client.listPresets).toHaveBeenCalledTimes(1)
+  })
+
   test('blank fields send no session_overrides and the preset value is the placeholder', async () => {
     client.listPresets.mockResolvedValue([{ id: 'p2', name: 'Other preset', is_default: false, spec: { model: 'opus', usage_quota: { five_hour_pct: 80 } } }])
     api.updateSchedule.mockResolvedValue(sched())
