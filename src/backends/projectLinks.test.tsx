@@ -35,7 +35,7 @@ describe('links from settings pages keep ?project=', () => {
   test.each([
     ['Chats room session', rooms, 'agent-x', '/sessions/sid-1'],
     ['Schedule run session', runs, 'agent-x', '/sessions/sid-1'],
-    ['Volume backups', drawer, 'Open in Backups', '/settings/backups?name=volume-data'],
+    ['Volume backups', drawer, 'Open in Backups', '/settings/backups/volume-data'],
   ])('%s', async (_name, ui, label, path) => {
     render(<ThemeProvider theme={theme}><MemoryRouter initialEntries={['/settings/x?project=alpha&view=junk']}>{ui}</MemoryRouter></ThemeProvider>)
     const link = await screen.findByRole('link', { name: label })
@@ -46,7 +46,7 @@ describe('links from settings pages keep ?project=', () => {
 describe('keepProject', () => {
   test.each([
     ['/sessions', '?project=a%20b', '/sessions?project=a%20b'],
-    ['/settings/backups?name=x', '?project=a', '/settings/backups?name=x&project=a'],
+    ['/settings/backups/x?q=1', '?project=a', '/settings/backups/x?q=1&project=a'],
     ['/sessions', '?view=1', '/sessions'],
   ])('%s with %s', (path, search, want) => expect(keepProject(path, search)).toBe(want))
 })

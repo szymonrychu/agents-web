@@ -3,11 +3,12 @@ import Box from '@mui/material/Box'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { formatAge, useNow } from '../chat/agentAge'
 import { FormError, usePoll } from '../triggers'
-import { listProposals, type ProposalView } from './api'
+import { getProposal, listProposals, type ProposalView } from './api'
 import { ProposalReviewDialog } from './ProposalReviewDialog'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { PageHeader } from '../layout/PageHeader'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
 
@@ -22,9 +23,22 @@ export interface ProposalsPageProps {
 export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
   const now = useNow()
   const [tab, setTab] = useState<TabId>('active')
-  const [opened, setOpened] = useState<ProposalView | null>(null)
+  const { itemId, open, close } = useItemRoute('proposals')
+  const [fetched, setFetched] = useState<{ id: string; proposal?: ProposalView }>()
   const { data, error, loading, refresh } = usePoll(() => listProposals(tab), POLL_MS, [tab])
   const rows = data ?? []
+  // The open proposal is fetched by its URL id, so a closed one or one outside the tab opens too.
+  useEffect(() => {
+    if (!itemId) return
+    let live = true
+    getProposal(Number(itemId)).then((proposal) => live && setFetched({ id: itemId, proposal }), () => live && setFetched({ id: itemId }))
+    return () => {
+      live = false
+    }
+  }, [itemId])
+  const current = fetched?.id === itemId ? fetched : undefined
+  const opened = current?.proposal ?? null
+  const missing = current !== undefined && !current.proposal
   const columns: Column<ProposalView>[] = [
     { key: 'kind', label: 'Kind', role: 'meta', render: (p) => p.kind },
     { key: 'target', label: 'Target', role: 'primary', render: (p) => p.target_name },
@@ -33,6 +47,7 @@ export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
     { key: 'revision', label: 'Revision', role: 'meta', render: (p) => `r${p.revision}` },
     { key: 'age', label: 'Age', role: 'meta', render: (p) => formatAge(now - Date.parse(p.created_at)) },
   ]
+  if (itemId && missing) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Proposals" onBack={onBack} />
@@ -49,7 +64,7 @@ export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
           rowKey={(p) => String(p.id)}
           ariaLabel="Proposals"
           cardLabel={(p) => `Proposal ${p.target_name}`}
-          onRowClick={setOpened}
+          onRowClick={(p) => open(String(p.id))}
         />
       )}
       {opened && (
@@ -57,7 +72,7 @@ export function ProposalsPage({ onBack }: ProposalsPageProps): JSX.Element {
           key={`${opened.id}:${opened.revision}`}
           proposal={opened}
           onClose={() => {
-            setOpened(null)
+            close()
             void refresh()
           }}
           onChanged={() => void refresh()}

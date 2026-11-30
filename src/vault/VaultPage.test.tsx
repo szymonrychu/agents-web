@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -51,7 +52,7 @@ const other = entry({
   attachments_count: 0,
 })
 
-const mount = () => render(<ThemeProvider theme={theme}><VaultPage onBack={() => {}} /></ThemeProvider>)
+const mount = () => render(<MemoryRouter initialEntries={['/settings/vault']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={<VaultPage onBack={() => {}} />} /></Routes></ThemeProvider></MemoryRouter>)
 const user = () => userEvent.setup()
 
 beforeEach(() => {

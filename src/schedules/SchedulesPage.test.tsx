@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { theme } from '../theme'
@@ -38,7 +38,7 @@ const sched = (id: string, name: string, over: Partial<ScheduleView> = {}): Sche
     next_fires: ['2026-10-27T06:00:00Z'], last_run: run({ schedule_id: id }), created_at: '2026-10-25T10:00:00Z', updated_at: '2026-10-25T10:00:00Z', ...over,
   }) as ScheduleView
 
-const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><SchedulesPage onBack={() => {}} /></ThemeProvider></MemoryRouter>)
+const mount = () => render(<MemoryRouter initialEntries={['/settings/schedules']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={<SchedulesPage onBack={() => {}} />} /></Routes></ThemeProvider></MemoryRouter>)
 
 beforeEach(() => {
   setViewport(1440)

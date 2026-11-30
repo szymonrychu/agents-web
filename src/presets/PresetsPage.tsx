@@ -11,6 +11,7 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { deletePreset, listPresets } from '../api/client'
 import type { PresetView } from '../api/client'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { useProject } from '../projects/ProjectContext'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { LabelChips } from '../labels/LabelChips'
@@ -21,8 +22,8 @@ export interface PresetsPageProps {
   onBack: () => void
 }
 
-/** The open editor: a new preset, an edit of one, or a copy of one. */
-type Editor = { mode: 'new' } | { mode: 'edit'; preset: PresetView } | { mode: 'copy'; preset: PresetView }
+/** The transient editor: a new preset or a copy of one. Editing one is the item route `/settings/presets/<id>`. */
+type Editor = { mode: 'new' } | { mode: 'copy'; preset: PresetView }
 
 // The helper texts of the matching switches in PresetForm
 const SUPERLEADER_HELP = 'superleader: can message the leaders of all sessions'
@@ -34,8 +35,10 @@ export function PresetsPage({ onBack }: PresetsPageProps) {
   const { project } = useProject()
   const [presets, setPresets] = useState<PresetView[]>([])
   const [editor, setEditor] = useState<Editor | null>(null)
+  const { itemId, open, close } = useItemRoute('presets')
   const [deleting, setDeleting] = useState<PresetView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
 
   // Bumped after every save or delete; the effect below refetches the list.
   const [version, setVersion] = useState(0)
@@ -49,6 +52,7 @@ export function PresetsPage({ onBack }: PresetsPageProps) {
         // The default preset first, the rest in the server's order.
         setPresets([...list.filter((p) => p.is_default), ...list.filter((p) => !p.is_default)])
         setError(null)
+        setLoaded(true)
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(message(e))
@@ -69,6 +73,8 @@ export function PresetsPage({ onBack }: PresetsPageProps) {
     reload()
   }
 
+  const editing = presets.find((p) => p.id === itemId)
+  if (itemId && loaded && !error && !editing) return <ItemNotFound onClose={close} />
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -100,22 +106,23 @@ export function PresetsPage({ onBack }: PresetsPageProps) {
               </Box>
             </Box>
             <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>
-              <Button size="small" aria-label={`Edit ${p.name}`} onClick={() => setEditor({ mode: 'edit', preset: p })}>Edit</Button>
+              <Button size="small" aria-label={`Edit ${p.name}`} onClick={() => open(p.id)}>Edit</Button>
               <Button size="small" aria-label={`Copy ${p.name}`} onClick={() => setEditor({ mode: 'copy', preset: p })}>Copy</Button>
               {!p.is_default && <Button size="small" color="error" aria-label={`Delete ${p.name}`} onClick={() => setDeleting(p)}>Delete</Button>}
             </Box>
           </ListItem>
         ))}
       </List>
-      {editor && (
+      {(editor || editing) && (
         <PresetForm
           open
-          preset={editor.mode === 'edit' ? editor.preset : undefined}
-          copyOf={editor.mode === 'copy' ? editor.preset : undefined}
-          onClose={() => setEditor(null)}
+          preset={editing}
+          copyOf={editor?.mode === 'copy' ? editor.preset : undefined}
+          onClose={() => (editing ? close() : setEditor(null))}
           onChanged={reload}
           onSaved={() => {
-            setEditor(null)
+            if (editing) close()
+            else setEditor(null)
             reload()
           }}
         />

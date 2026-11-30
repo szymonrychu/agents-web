@@ -7,6 +7,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
+import { ItemNotFound, useItemRoute } from '../backends/useItemRoute'
 import { presetInProject } from '../projects/scope'
 import { useProject } from '../projects/ProjectContext'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
@@ -34,6 +35,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   const { data, error, refresh } = usePoll(listSchedules, POLL_MS, [])
   const presets = usePresetIndex()
   const { project } = useProject()
+  const { itemId, open, close } = useItemRoute('schedules')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [runKeys, setRunKeys] = useState<Record<string, number>>({})
   const [focus, setFocus] = useState<{ scheduleId: string; runId: string } | null>(null)
@@ -63,12 +65,15 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
     setDeleting(null)
     if (target) void act(() => deleteSchedule(target.id))
   }
-  const toggleRuns = (id: string) =>
+  const toggleRuns = (id: string) => {
+    if (id === itemId) return close()
+    if (!expanded.has(id)) return open(id)
     setExpanded((e) => {
       const next = new Set(e)
       if (!next.delete(id)) next.add(id)
       return next
     })
+  }
   const openSourceRun = (name: string, runId: string) => {
     const source = (data ?? []).find((s) => s.name === name)
     if (!source) return
@@ -81,9 +86,9 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
   }
 
   const actions = (s: ScheduleView): RowAction[] => {
-    const open = expanded.has(s.id)
+    const shown = expanded.has(s.id) || itemId === s.id
     return [
-      { label: open ? 'Hide runs' : 'Show runs', ariaLabel: `${open ? 'Hide' : 'Show'} runs of ${s.name}`, expanded: open, onClick: () => toggleRuns(s.id) },
+      { label: shown ? 'Hide runs' : 'Show runs', ariaLabel: `${shown ? 'Hide' : 'Show'} runs of ${s.name}`, expanded: shown, onClick: () => toggleRuns(s.id) },
       { label: 'Run now', ariaLabel: `Run ${s.name} now`, onClick: () => void runNow(s) },
       { label: 'Edit', ariaLabel: `Edit ${s.name}`, onClick: () => setForm(s) },
       { label: 'Delete', ariaLabel: `Delete ${s.name}`, color: 'error', onClick: () => setDeleting(s) },
@@ -100,6 +105,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
     { key: 'project', label: 'Project', role: 'meta', render: (s) => <ProjectCell presetId={s.preset_id} index={presets} /> },
   ]
 
+  if (itemId && data && !data.some((s) => s.id === itemId)) return <ItemNotFound onClose={close} />
   const schedules = (data ?? []).filter((s) => presetInProject(s.preset_id, presets, project))
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
@@ -121,7 +127,7 @@ export function SchedulesPage({ onBack }: SchedulesPageProps) {
           cardLabel={(s) => `Schedule ${s.name}`}
           actions={actions}
           below={(s) =>
-            expanded.has(s.id) ? (
+            expanded.has(s.id) || itemId === s.id ? (
               <ScheduleRuns scheduleId={s.id} timezone={s.timezone} refreshKey={runKeys[s.id] ?? 0} onOpenSourceRun={openSourceRun} focusRunId={focus?.scheduleId === s.id ? focus.runId : undefined} />
             ) : null
           }

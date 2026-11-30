@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -30,7 +31,7 @@ const preset = (id: string, name: string, is_default = false, superleader_manage
 // The server may return them in any order; the page puts the default first.
 const PRESETS = [preset('p-big', 'Big box'), preset('p-default', 'Default', true), preset('p-fast', 'Fast')]
 
-const wrap = (onBack = vi.fn()) => ({ onBack, ...render(<ThemeProvider theme={theme}><PresetsPage onBack={onBack} /></ThemeProvider>) })
+const wrap = (onBack = vi.fn()) => ({ onBack, ...render(<MemoryRouter initialEntries={['/settings/presets']}><ThemeProvider theme={theme}><Routes><Route path="/settings/:section/*" element={<PresetsPage onBack={onBack} />} /></Routes></ThemeProvider></MemoryRouter>) })
 const rows = () => screen.getAllByRole('listitem')
 const row = (name: string) => rows().find((r) => within(r).queryByRole('button', { name: `Edit ${name}` }))!
 

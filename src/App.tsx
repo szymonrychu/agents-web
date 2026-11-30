@@ -94,7 +94,7 @@ export default function App() {
           <Route path="tasks/*" element={<TasksRoute />} />
           <Route path="specs/*" element={<SpecsRoute />} />
           <Route path="approvals/*" element={<ApprovalsRoute />} />
-          <Route path="settings/:section" element={<SettingsRoute />} />
+          <Route path="settings/:section/*" element={<SettingsRoute />} />
           <Route path="mindmaps/*" element={<Suspense fallback={null}><MindmapsRoute /></Suspense>} />
           <Route path="*" element={<NotFound />} />
         </Route>
