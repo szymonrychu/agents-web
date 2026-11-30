@@ -1,4 +1,4 @@
-/** The session's spec progress beside the chat: spec, the session's tasks on it, plan steps with the current one, done over total. */
+/** The session's spec progress beside the chat: spec, its tasks, plan steps with the current one, done over total. */
 import ExpandLess from '@mui/icons-material/ExpandLess'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import Box from '@mui/material/Box'

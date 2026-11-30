@@ -36,10 +36,17 @@ const steps = [
   step({ key: 'T-13', step: 3, title: 'Web', status: 'dropped' }),
 ]
 
+const specTasks = [
+  task({ key: 'T-2', title: 'Wire the panel', status: 'in_progress', spec: 'S-2', open_decisions: 1 }),
+  task({ key: 'T-20', title: 'Other agent work', status: 'done', spec: 'S-2' }),
+  task({ key: 'T-21', title: 'Dropped idea', status: 'dropped', spec: 'S-2' }),
+  task({ key: 'T-12', title: 'Routes', status: 'open', spec: 'S-2', step: 2 }),
+]
+
 beforeEach(() => {
   setViewport(1440)
   for (const f of Object.values(api)) f.mockReset()
-  api.listTasks.mockResolvedValue({ items: working, next_cursor: null })
+  api.listTasks.mockImplementation(async (q: { spec?: string }) => ({ items: q.spec ? specTasks : working, next_cursor: null }))
   api.getSpec.mockImplementation(async (key: string) => spec({ key, title: 'Progress panel', status: 'approved' }))
   api.listSteps.mockResolvedValue({ items: steps, steps_version: 1 })
 })
@@ -66,14 +73,24 @@ describe('SpecProgressPanel', () => {
     expect(within(t.closest('li') as HTMLElement).getByText('in_progress')).toBeTruthy()
     expect(within(t.closest('li') as HTMLElement).getByText('1 open decision')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /T-1 Older work/ })).toBeNull()
+    expect(api.listTasks).toHaveBeenCalledWith({ spec: 'S-2', status: 'all', cursor: undefined })
     expect(steps.map((s) => href(new RegExp(s.title)))).toEqual(['/tasks/T-11', '/tasks/T-12', '/tasks/T-13'])
     expect(screen.getByRole('link', { name: /Routes/ }).getAttribute('aria-current')).toBe('step')
     expect(screen.getByRole('link', { name: /Schema/ }).getAttribute('aria-current')).toBeNull()
   })
 
+  test('lists the spec tasks of other agents of every status, not only the session ones, and shows plan steps only in Steps', async () => {
+    mount()
+    const other = await screen.findByRole('link', { name: /T-20 Other agent work/ })
+    expect(within(other.closest('li') as HTMLElement).getByText('done')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /T-21 Dropped idea/ })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Tasks' })).queryByRole('link', { name: /Routes/ })).toBeNull()
+    expect(screen.getAllByRole('link', { name: /Routes/ })).toHaveLength(1)
+  })
+
   test.each([
     ['plan steps, dropped not counted', steps, '1/2 done'],
-    ['the session tasks when the plan has no steps', [], '0/1 done'],
+    ['the spec tasks, dropped not counted, when the plan has no steps', [], '1/2 done'],
   ])('shows done over total of %s', async (_name, items, text) => {
     api.listSteps.mockResolvedValue({ items, steps_version: 1 })
     mount()
