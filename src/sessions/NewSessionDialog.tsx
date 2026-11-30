@@ -13,6 +13,9 @@ import { createSession, listPresets } from '../api/client'
 import type { SessionView, CreateSession, PresetView } from '../api/client'
 import { useProject } from '../projects/ProjectContext'
 import { ProjectField } from '../projects/ProjectField'
+import { OverridesEditor } from '../common/OverridesEditor'
+import { overrideFieldErrors } from '../common/overrides'
+import type { Overrides } from '../common/overrides'
 import { MAX_SLUG } from './sessionSpecForm'
 
 export interface NewSessionDialogProps {
@@ -31,6 +34,7 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
   const [slug, setSlug] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [overrides, setOverrides] = useState<{ value: Overrides | null; valid: boolean; errors: Record<string, string> | null }>({ value: null, valid: true, errors: null })
 
   useEffect(() => {
     let cancelled = false
@@ -62,10 +66,12 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
     setBusy(true)
     setError(null)
     try {
-      const body: CreateSession = slug === '' ? { preset_id: presetId, project } : { preset_id: presetId, project, slug }
+      const body: CreateSession = { preset_id: presetId, project, ...(slug !== '' && { slug }), ...(overrides.value && { overrides: overrides.value }) }
       onCreated(await createSession(body))
     } catch (e) {
-      setError(message(e))
+      const fields = overrideFieldErrors(e)
+      if (fields) setOverrides((o) => ({ ...o, errors: fields }))
+      else setError(message(e))
     } finally {
       setBusy(false)
     }
@@ -92,11 +98,15 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
             helperText={slugTooLong ? `Slug must be at most ${MAX_SLUG} characters` : 'An empty slug is generated from the preset name'}
             fullWidth
           />
+          <OverridesEditor
+            value={null} presetSpec={presets.find((p) => p.id === presetId)?.spec}
+            onChange={(value, valid) => setOverrides({ value, valid, errors: null })} serverErrors={overrides.errors}
+          />
         </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="outlined" disabled={presetId === '' || project === '' || slugTooLong || busy} onClick={() => void submit()}>Create</Button>
+        <Button variant="outlined" disabled={presetId === '' || project === '' || slugTooLong || !overrides.valid || busy} onClick={() => void submit()}>Create</Button>
       </DialogActions>
     </>
   )
@@ -108,7 +118,7 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
  */
 export function NewSessionDialog({ open, ...rest }: NewSessionDialogProps) {
   return (
-    <Dialog open={open} onClose={rest.onClose} fullWidth maxWidth="xs" aria-label="New session">
+    <Dialog open={open} onClose={rest.onClose} fullWidth maxWidth="sm" aria-label="New session">
       <DialogBody {...rest} />
     </Dialog>
   )

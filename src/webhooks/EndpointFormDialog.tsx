@@ -16,6 +16,9 @@ import MenuItem from '@mui/material/MenuItem'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { OverridesEditor, usePresetSpec } from '../common/OverridesEditor'
+import { overrideFieldErrors, overridesOf } from '../common/overrides'
+import type { Overrides } from '../common/overrides'
 import { schedulesEnabled } from '../schedules/api'
 import { ChainTargetsSelect, FormError, PresetSelect } from '../triggers'
 import TemplateEditor, { type TemplatePreview } from '../editor/TemplateEditor'
@@ -73,6 +76,9 @@ function Body({ mode, endpoint, onClose, onDone, onRotate }: Omit<EndpointFormDi
   const [previewError, setPreviewError] = useState<unknown>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [overrides, setOverrides] = useState<{ value: Overrides | null; valid: boolean }>({ value: overridesOf(endpoint?.overrides), valid: true })
+  const [overrideErrors, setOverrideErrors] = useState<Record<string, string> | null>(null)
+  const presetSpec = usePresetSpec(presetId)
 
   useEffect(() => {
     let live = true
@@ -101,13 +107,15 @@ function Body({ mode, endpoint, onClose, onDone, onRotate }: Omit<EndpointFormDi
     const nextTemplate = template.trim() ? template : null
     if (nextTemplate !== endpoint.prompt_template) out.prompt_template = nextTemplate
     if (!sameJson(filters, endpoint.filters)) out.filters = filters
+    // omitted keeps the stored overrides; null clears them
+    if (!sameJson(overrides.value, overridesOf(endpoint.overrides))) out.overrides = overrides.value
     if (!sameJson(thenIds, endpoint.then_schedule_ids ?? [])) out.then_schedule_ids = thenIds
     if (!sameJson(auth, authOf(endpoint))) Object.assign(out, authPayload(auth))
     if (auth.mode === 'basic' && (username || null) !== endpoint.username) out.username = username || null
     return out
   }
   const dirty = !edit || Object.keys(patch()).length > 0
-  const valid = presetId !== '' && !suffixError && !passwordError && !authError && (!edit || suffix !== '') && dirty
+  const valid = overrides.valid && presetId !== '' && !suffixError && !passwordError && !authError && (!edit || suffix !== '') && dirty
 
   const pickAuthPreset = (id: string) => {
     setAuthPreset(id)
@@ -161,6 +169,7 @@ function Body({ mode, endpoint, onClose, onDone, onRotate }: Omit<EndpointFormDi
   const submit = async () => {
     setBusy(true)
     setError(null)
+    setOverrideErrors(null)
     try {
       if (clone && endpoint) {
         const body: CloneIn = {}
@@ -178,11 +187,14 @@ function Body({ mode, endpoint, onClose, onDone, onRotate }: Omit<EndpointFormDi
         }
         if (template.trim()) body.prompt_template = template
         if (hasRules) body.filters = filters
+        if (overrides.value) body.overrides = overrides.value
         if (thenIds.length > 0) body.then_schedule_ids = thenIds
         onDone(await createEndpoint(body))
       }
     } catch (e) {
-      setError(e)
+      const refused = overrideFieldErrors(e)
+      if (refused) setOverrideErrors(refused)
+      else setError(e)
       setBusy(false)
     }
   }
@@ -296,6 +308,13 @@ function Body({ mode, endpoint, onClose, onDone, onRotate }: Omit<EndpointFormDi
               </Box>
             )}
           </>
+        )}
+        {clone && overridesOf(endpoint?.overrides) && <Alert severity="info">The overrides of the endpoint are copied as they are.</Alert>}
+        {!clone && (
+          <OverridesEditor
+            value={overrides.value} presetSpec={presetSpec} serverErrors={overrideErrors}
+            onChange={(value, ok) => { setOverrides({ value, valid: ok }); setOverrideErrors(null) }}
+          />
         )}
         <FormError error={error as never} />
       </DialogContent>

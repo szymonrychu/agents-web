@@ -22,7 +22,7 @@ const room = (id: string, over: Partial<RoomView> = {}): RoomView => ({
   room_id: id, alias: null, name: `Room ${id}`, kind: 'dm', membership: 'join', encrypted: false, message_request: false,
   member_count: 2, access: { state: 'default', reason: 'default policy', rule_id: null }, preset_id: null, trigger: null,
   pending: { allowed: true, denied_count: 0, denied_senders: [], invited: false, inviter: null, last_denied_at: null, message_request: false },
-  effective_preset_id: null, effective_trigger: 'all', queued: 0, last_event_at: '2026-10-25T10:00:00Z', session: null, agents_may_initiate: false, anonymize_names: false, agent_aliases: [], agents_may_send_files: false, binding: null, ...over,
+  effective_preset_id: null, effective_trigger: 'all', overrides: null, overrides_by: null, queued: 0, last_event_at: '2026-10-25T10:00:00Z', session: null, agents_may_initiate: false, anonymize_names: false, agent_aliases: [], agents_may_send_files: false, binding: null, ...over,
 })
 const detail = (r: RoomView): RoomDetail => ({
   ...r,
@@ -130,6 +130,34 @@ describe('ChatsPage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }))
     await flush()
     expect(api.setRoomSettings).toHaveBeenLastCalledWith('!a', { preset_id: null, trigger: 'mention', agents_may_initiate: false, anonymize_names: false, agent_aliases: [], agents_may_send_files: false })
+  })
+
+  test('room overrides: unchanged are omitted, set ones sent, cleared ones sent as an empty object', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const SET = { model: 'haiku', usage_quota: { seven_day_pct: 30 } }
+    rooms[0] = { ...rooms[0], overrides: SET, overrides_by: 'user', effective_preset_id: 'p1' }
+    client.listPresets.mockResolvedValue([{ id: 'p1', name: 'Preset One', is_default: false, project: 'agents', spec: { effort: 'high' } }])
+    api.setRoomSettings.mockImplementation(async (_id: string, body: { overrides?: Record<string, unknown> }) => detail({ ...rooms[0], overrides: !body.overrides ? rooms[0].overrides : Object.keys(body.overrides).length ? body.overrides : null }))
+    mount()
+    await flush()
+    await user.click(screen.getByText('Alice DM'))
+    await flush()
+    const drawer = screen.getByRole('dialog')
+    expect((within(drawer).getByLabelText('Model') as HTMLInputElement).value).toBe('haiku')
+    expect((within(drawer).getByLabelText('Effort') as HTMLInputElement).placeholder).toBe('high')
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(api.setRoomSettings.mock.calls[0][1]).not.toHaveProperty('overrides')
+    await user.type(within(drawer).getByLabelText('Effort'), 'low')
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(api.setRoomSettings.mock.calls[1][1].overrides).toEqual({ ...SET, effort: 'low' })
+    await user.clear(within(drawer).getByLabelText('Model'))
+    await user.clear(within(drawer).getByLabelText('Effort'))
+    await user.clear(within(drawer).getByLabelText('Weekly hard limit %'))
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(api.setRoomSettings.mock.calls[2][1].overrides).toEqual({})
   })
 
   test('saves agents may start chats with the preset and trigger in one call', async () => {

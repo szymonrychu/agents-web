@@ -239,6 +239,12 @@ export interface components {
             hmac_timestamp_header: string | null;
             /** Id */
             id: number;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            } | null;
+            /** Overrides By */
+            overrides_by: ("user" | "agent") | null;
             /** Password */
             password?: string | null;
             /** Preset Id */
@@ -283,6 +289,7 @@ export interface components {
             hmac_prefix?: string | null;
             /** Hmac Timestamp Header */
             hmac_timestamp_header?: string | null;
+            overrides?: components["schemas"]["SessionOverrides"] | null;
             /** Password */
             password?: string | null;
             /** Preset Id */
@@ -317,6 +324,7 @@ export interface components {
             hmac_prefix?: string | null;
             /** Hmac Timestamp Header */
             hmac_timestamp_header?: string | null;
+            overrides?: components["schemas"]["SessionOverrides"] | null;
             /** Preset Id */
             preset_id?: string | null;
             /** Prompt Template */
@@ -355,6 +363,12 @@ export interface components {
             hmac_timestamp_header: string | null;
             /** Id */
             id: number;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            } | null;
+            /** Overrides By */
+            overrides_by: ("user" | "agent") | null;
             /** Preset Id */
             preset_id: string;
             /** Prompt Template */
@@ -592,12 +606,58 @@ export interface components {
             /** Prompt */
             prompt: string | null;
         };
+        /** ResourceList */
+        ResourceList: {
+            /** Cpu */
+            cpu?: string | null;
+            /** Memory */
+            memory?: string | null;
+        };
+        /** Resources */
+        Resources: {
+            /** @default {} */
+            limits: components["schemas"]["ResourceList"];
+            /** @default {} */
+            requests: components["schemas"]["ResourceList"];
+        };
         /** RotateIn */
         RotateIn: {
             /** Password */
             password?: string | null;
             /** Username */
             username?: string | null;
+        };
+        /**
+         * SessionOverrides
+         * @description The session fields an endpoint may set over its preset for a new session (S-128); every
+         *     other key is refused (422 `override_field_not_allowed`). A field left out or null inherits;
+         *     `usage_quota` and `resources` replace the preset's object whole. The orchestrator stays the
+         *     authority on values and ceilings.
+         */
+        SessionOverrides: {
+            /** Effort */
+            effort?: string | null;
+            /** Max Replicas */
+            max_replicas?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Replicas */
+            replicas?: number | null;
+            resources?: components["schemas"]["Resources"] | null;
+            /** Start Prompt */
+            start_prompt?: string | null;
+            /** Start Prompt Append */
+            start_prompt_append?: string | null;
+            usage_quota?: components["schemas"]["UsageQuota"] | null;
+        };
+        /** UsageQuota */
+        UsageQuota: {
+            /** Five Hour Pct */
+            five_hour_pct?: number | null;
+            /** Seven Day Pct */
+            seven_day_pct?: number | null;
+            /** Seven Day Soft Pct */
+            seven_day_soft_pct?: number | null;
         };
         /** ValidationError */
         ValidationError: {

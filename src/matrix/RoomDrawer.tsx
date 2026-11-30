@@ -10,6 +10,9 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../api/client'
 import { ItemNotFound } from '../backends/useItemRoute'
+import { OverridesEditor, usePresetSpec } from '../common/OverridesEditor'
+import { overrideFieldErrors, overridesOf } from '../common/overrides'
+import type { Overrides } from '../common/overrides'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { safeArea } from '../layout/safeArea'
 import { FormError, PresetSelect } from '../triggers'
@@ -62,12 +65,16 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
   const [missing, setMissing] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [reload, setReload] = useState(0)
+  const [overrides, setOverrides] = useState<{ value: Overrides | null; valid: boolean }>({ value: null, valid: true })
+  const [overrideErrors, setOverrideErrors] = useState<Record<string, string> | null>(null)
+  const presetSpec = usePresetSpec(room?.effective_preset_id)
 
   useEffect(() => {
     let cancelled = false
     getRoom(roomId).then((r) => {
       if (cancelled) return
       setRoom(r)
+      setOverrides({ value: overridesOf(r.overrides), valid: true })
       setPreset(r.preset_id ?? '')
       setTrigger(r.trigger ?? '')
       setMayInitiate(r.agents_may_initiate)
@@ -104,13 +111,20 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
 
   const save = async () => {
     setError(undefined)
+    setOverrideErrors(null)
+    // omitted keeps the stored overrides; an empty object clears them
+    const stored = overridesOf(room?.overrides)
+    const changed = JSON.stringify(overrides.value) !== JSON.stringify(stored)
     try {
-      const updated = await setRoomSettings(roomId, { preset_id: preset || null, trigger: (trigger || null) as 'all' | 'mention' | null, agents_may_initiate: mayInitiate, anonymize_names: anonymize, agent_aliases: parseAliases(aliasesText), agents_may_send_files: maySendFiles })
+      const updated = await setRoomSettings(roomId, { ...(changed && { overrides: overrides.value ?? {} }), preset_id: preset || null, trigger: (trigger || null) as 'all' | 'mention' | null, agents_may_initiate: mayInitiate, anonymize_names: anonymize, agent_aliases: parseAliases(aliasesText), agents_may_send_files: maySendFiles })
       setRoom(updated)
       setAliasesText(formatAliases(updated.agent_aliases))
+      setOverrides({ value: overridesOf(updated.overrides), valid: true })
       onChanged()
     } catch (e) {
-      fail(e)
+      const refused = overrideFieldErrors(e)
+      if (refused) setOverrideErrors(refused)
+      else fail(e)
     }
   }
 
@@ -177,7 +191,12 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
             <Typography variant="caption" color="text.secondary">Lets agents send files from their working directory to this chat. Off by default.</Typography>
             <FormControlLabel control={<Switch checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} />} label="Anonymize names" />
             <Typography variant="caption" color="text.secondary">Senders are shown to the agent as user-&lt;hash&gt; / admin-&lt;hash&gt;.</Typography>
-            <Button variant="contained" onClick={() => void save()} sx={{ alignSelf: 'flex-start' }}>Save</Button>
+            <OverridesEditor
+              key={room.overrides ? JSON.stringify(room.overrides) : 'none'}
+              value={overrides.value} presetSpec={presetSpec} serverErrors={overrideErrors}
+              onChange={(value, valid) => { setOverrides({ value, valid }); setOverrideErrors(null) }}
+            />
+            <Button variant="contained" disabled={!overrides.valid} onClick={() => void save()} sx={{ alignSelf: 'flex-start' }}>Save</Button>
           </Box>
           <Typography component="h3" variant="subtitle1">Members</Typography>
           <ResponsiveTable

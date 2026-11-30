@@ -41,7 +41,8 @@ describe('NewSessionDialog', () => {
     expect(screen.getByText(/generated from the preset name/i)).toBeTruthy()
     const dialog = screen.getByRole('dialog', { name: 'New session' })
     expect(within(dialog).getByRole('heading', { name: 'New session' })).toBeTruthy()
-    expect(within(dialog).getAllByRole('textbox').length + within(dialog).getAllByRole('combobox').length).toBe(3)
+    const outside = (el: HTMLElement) => !el.closest('fieldset')
+    expect([...within(dialog).getAllByRole('textbox'), ...within(dialog).getAllByRole('combobox')].filter(outside).length).toBe(3)
     expect(slug().value).toBe('')
     expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Create'])
   })
@@ -135,5 +136,37 @@ describe('NewSessionDialog', () => {
     wrap(<NewSessionDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toContain('cannot list presets')
     expect(create().disabled).toBe(true)
+  })
+
+  test('manual overrides go in the request body only when set, with the preset value as placeholder', async () => {
+    api.listPresets.mockResolvedValue([{ ...preset('p-def', 'Default', true), spec: { model: 'opus' } }])
+    api.createSession.mockResolvedValue(created)
+    const onCreated = vi.fn()
+    wrap(<NewSessionDialog open onClose={vi.fn()} onCreated={onCreated} />)
+    await waitFor(() => expect((screen.getByLabelText('Model') as HTMLInputElement).placeholder).toBe('opus'))
+    await userEvent.click(create())
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
+    expect(api.createSession).toHaveBeenLastCalledWith({ preset_id: 'p-def', project: 'default' })
+    await userEvent.type(screen.getByLabelText('Model'), 'sonnet')
+    await userEvent.type(screen.getByLabelText('Replicas'), '3')
+    await userEvent.click(create())
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(2))
+    expect(api.createSession).toHaveBeenLastCalledWith({ preset_id: 'p-def', project: 'default', overrides: { model: 'sonnet', replicas: 3 } })
+  })
+
+  test.each([
+    ['overrides_replicas_above_max', 'Replicas'],
+    ['override_not_tighter', 'Max replicas'],
+  ])('%s from the server is shown on the field and the dialog stays open', async (code, label) => {
+    const fields = code === 'override_not_tighter' ? ['max_replicas'] : []
+    api.createSession.mockRejectedValue(new ApiError(code === 'override_not_tighter' ? 403 : 422, code, 'refused here', { fields }))
+    const onCreated = vi.fn()
+    wrap(<NewSessionDialog open onClose={vi.fn()} onCreated={onCreated} />)
+    await waitFor(() => expect(presetSelect().textContent).toBe('Default'))
+    await userEvent.type(screen.getByLabelText(label), '9')
+    await userEvent.click(create())
+    const field = await screen.findByText(new RegExp(`${code}: refused here`))
+    expect(field.closest('.MuiFormControl-root')?.querySelector('label')?.textContent).toBe(label)
+    expect(onCreated).not.toHaveBeenCalled()
   })
 })

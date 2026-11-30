@@ -1785,9 +1785,12 @@ export interface paths {
         put?: never;
         /**
          * Close the caller's session once idle (leader only)
-         * @description Checks in order: leader (403 `not_leader`), not a superleader session (422 `own_session`),
-         *     not being discarded (409 `session_deleting`). The sweeper discards the session once it is idle
-         *     for `ORCH_CLOSE_GRACE_SECONDS`; a repeat call keeps the first request.
+         * @description Checks in order: leader (403 `not_leader`), `handled` names only the session's own
+         *     incoming session messages (422 `invalid_request`; they are marked handled first), no
+         *     unhandled incoming session message it received (409 `unhandled_messages`, the error lists
+         *     them in `messages` as `{id, from}`), not being discarded (409 `session_deleting`). The sweeper
+         *     discards the session `ORCH_CLOSE_GRACE_SECONDS` after the request; a repeat call keeps the
+         *     first request.
          */
         post: operations["close_agent_v1_close_post"];
         delete?: never;
@@ -2724,6 +2727,28 @@ export interface paths {
          */
         put: operations["put_preset_extra_projects_api_v1_presets__preset_id__extra_projects_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/presets/{preset_id}/overrides/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Overrides
+         * @description Answer what a create from the preset with these binding overrides as its entrypoint level
+         *     would (204 when it accepts them), so a trigger service refuses a bad binding when it is
+         *     saved.
+         */
+        post: operations["check_overrides_api_v1_presets__preset_id__overrides_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3879,6 +3904,8 @@ export interface components {
         };
         /** CloseRequest */
         CloseRequest: {
+            /** Handled */
+            handled?: number[];
             /** Reason */
             reason: string;
         };
@@ -3966,6 +3993,7 @@ export interface components {
         };
         /** CreateSession */
         CreateSession: {
+            entrypoint?: components["schemas"]["EntrypointRef"] | null;
             overrides?: components["schemas"]["SessionOverrides"] | null;
             /** Preset Id */
             preset_id?: string | null;
@@ -4068,6 +4096,27 @@ export interface components {
             since?: string | null;
             /** Tail */
             tail?: string | null;
+        };
+        /**
+         * EntrypointRef
+         * @description The trigger binding a service creates the session for (service port only): its kind, its
+         *     id in that service, its stored overrides and who last wrote them (an agent's write may only
+         *     tighten the limits).
+         */
+        EntrypointRef: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "chat" | "webhook" | "cron";
+            overrides: components["schemas"]["SessionOverrides"];
+            /** Ref */
+            ref: string;
+            /**
+             * Written By
+             * @enum {string}
+             */
+            written_by: "user" | "agent";
         };
         /**
          * EnvVar
@@ -4681,7 +4730,7 @@ export interface components {
             /** Next Attempt At */
             next_attempt_at: string | null;
             /** Notice */
-            notice?: ("inactivity_reminder" | "inactivity_close" | "handover" | "proposal" | "project_grant" | "handoff_notice" | "handoff_request" | "handoff_return" | "autoclose" | "runaway_parked" | "handoff_nudge" | "handoff_escalation" | "usage_soft" | "usage_hard" | "usage_lifted") | null;
+            notice?: ("inactivity_reminder" | "inactivity_close" | "handover" | "proposal" | "project_grant" | "handoff_notice" | "handoff_request" | "handoff_return" | "autoclose" | "runaway_parked" | "handoff_nudge" | "handoff_escalation" | "usage_soft" | "usage_hard" | "usage_lifted" | "session_closed") | null;
             /**
              * Session Id
              * Format: uuid
@@ -4876,6 +4925,29 @@ export interface components {
             configured: boolean;
             /** Quota Default Pct */
             quota_default_pct: number;
+        };
+        /**
+         * OverrideOrigin
+         * @description One overridden field of a session: the value the override set and where it came from
+         *     (`manual` or `entrypoint:<kind>:<ref>`).
+         */
+        OverrideOrigin: {
+            /** Origin */
+            origin: string;
+            /** Value */
+            value: unknown;
+        };
+        /**
+         * OverridesCheck
+         * @description A binding's overrides to check against a preset before a trigger service stores them.
+         */
+        OverridesCheck: {
+            overrides: components["schemas"]["SessionOverrides"];
+            /**
+             * Written By
+             * @enum {string}
+             */
+            written_by: "user" | "agent";
         };
         /** PermissionModeIn */
         PermissionModeIn: {
@@ -5345,6 +5417,17 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ResourceListOverride
+         * @description An override's requests or limits: cpu and memory only; any other key (gpu,
+         *     ephemeral-storage, ...) is 422 `override_field_not_allowed`.
+         */
+        ResourceListOverride: {
+            /** Cpu */
+            cpu?: string | null;
+            /** Memory */
+            memory?: string | null;
+        };
         /** Resources */
         Resources: {
             /**
@@ -5361,6 +5444,13 @@ export interface components {
             requests: {
                 [key: string]: string;
             };
+        };
+        /** ResourcesOverride */
+        ResourcesOverride: {
+            /** @default {} */
+            limits: components["schemas"]["ResourceListOverride"];
+            /** @default {} */
+            requests: components["schemas"]["ResourceListOverride"];
         };
         /**
          * ReviewIn
@@ -5527,15 +5617,27 @@ export interface components {
         };
         /**
          * SessionOverrides
-         * @description What a trigger service may change on the preset's spec of one session (agents-common
-         *     `PresetBinding.overrides`): the replica count (within the preset's max_replicas) and the
-         *     start prompt (empty: no start message).
+         * @description The entrypoint-relevant fields a create may set over the preset's spec (S-128); every other
+         *     field is the preset's fixed core (422 `override_field_not_allowed`). A field left out or null
+         *     inherits. `start_prompt` replaces (empty: no start message), `start_prompt_append` is joined
+         *     after the resulting prompt with a blank line; `usage_quota` and `resources` replace the
+         *     preset's object whole.
          */
         SessionOverrides: {
+            /** Effort */
+            effort?: string | null;
+            /** Max Replicas */
+            max_replicas?: number | null;
+            /** Model */
+            model?: string | null;
             /** Replicas */
             replicas?: number | null;
+            resources?: components["schemas"]["ResourcesOverride"] | null;
             /** Start Prompt */
             start_prompt?: string | null;
+            /** Start Prompt Append */
+            start_prompt_append?: string | null;
+            usage_quota?: components["schemas"]["UsageQuota"] | null;
         };
         /** SessionPeer */
         SessionPeer: {
@@ -5918,6 +6020,10 @@ export interface components {
             max_replicas: number;
             /** Observed Generation */
             observed_generation: number;
+            /** Overrides */
+            overrides?: {
+                [key: string]: components["schemas"]["OverrideOrigin"];
+            } | null;
             /** Parked At */
             parked_at?: string | null;
             /** Parked Detail */
@@ -14440,6 +14546,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    check_overrides_api_v1_presets__preset_id__overrides_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverridesCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description privileged_target, override_not_tighter: refused for an agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found: no such preset */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description preset_migration_pending: the preset still carries the removed `backup` entries and the volume migration has not moved them yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description override_field_not_allowed, overrides_replicas_above_max, invalid_request: the create would refuse these overrides */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

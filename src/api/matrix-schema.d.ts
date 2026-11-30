@@ -393,8 +393,26 @@ export interface components {
             message_request: boolean;
         };
         /**
+         * ResourceListOverride
+         * @description cpu and memory only; any other key (gpu, ephemeral-storage, ...) is 422
+         *     `override_field_not_allowed`.
+         */
+        ResourceListOverride: {
+            /** Cpu */
+            cpu?: string | null;
+            /** Memory */
+            memory?: string | null;
+        };
+        /** ResourcesOverride */
+        ResourcesOverride: {
+            /** @default {} */
+            limits: components["schemas"]["ResourceListOverride"];
+            /** @default {} */
+            requests: components["schemas"]["ResourceListOverride"];
+        };
+        /**
          * RoomAllowIn
-         * @description As `RoomSettingsIn`: preset and trigger are stored as sent (omitted clears), a null
+         * @description As `RoomSettingsIn`: an omitted preset or trigger keeps the stored one, null clears; a null
          *     `agents_may_initiate` keeps the stored flag.
          */
         RoomAllowIn: {
@@ -446,6 +464,12 @@ export interface components {
             message_request: boolean;
             /** Name */
             name: string | null;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            } | null;
+            /** Overrides By */
+            overrides_by: ("user" | "agent") | null;
             pending: components["schemas"]["PendingView"];
             /** Preset Id */
             preset_id: string | null;
@@ -496,6 +520,12 @@ export interface components {
             message_request: boolean;
             /** Name */
             name: string | null;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            } | null;
+            /** Overrides By */
+            overrides_by: ("user" | "agent") | null;
             pending: components["schemas"]["PendingView"];
             /** Preset Id */
             preset_id: string | null;
@@ -507,6 +537,31 @@ export interface components {
             /** Trigger */
             trigger: ("all" | "mention") | null;
         };
+        /**
+         * RoomOverrides
+         * @description The session fields a room may override over its preset when a new session is created.
+         *
+         *     Any other key is 422 `override_field_not_allowed`. A field left out or null inherits the
+         *     preset; `start_prompt` replaces it (empty: no start message), `start_prompt_append` is joined
+         *     after it; `usage_quota` and `resources` replace the preset's object whole. The orchestrator
+         *     stays the authority on the values (ceilings, privileged presets): see the save-time check.
+         */
+        RoomOverrides: {
+            /** Effort */
+            effort?: string | null;
+            /** Max Replicas */
+            max_replicas?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Replicas */
+            replicas?: number | null;
+            resources?: components["schemas"]["ResourcesOverride"] | null;
+            /** Start Prompt */
+            start_prompt?: string | null;
+            /** Start Prompt Append */
+            start_prompt_append?: string | null;
+            usage_quota?: components["schemas"]["UsageQuotaOverride"] | null;
+        };
         /** RoomSettingsIn */
         RoomSettingsIn: {
             /** Agent Aliases */
@@ -517,6 +572,7 @@ export interface components {
             agents_may_send_files?: boolean | null;
             /** Anonymize Names */
             anonymize_names?: boolean | null;
+            overrides?: components["schemas"]["RoomOverrides"] | null;
             /** Preset Id */
             preset_id?: string | null;
             /** Trigger */
@@ -557,6 +613,12 @@ export interface components {
             message_request: boolean;
             /** Name */
             name: string | null;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            } | null;
+            /** Overrides By */
+            overrides_by: ("user" | "agent") | null;
             pending: components["schemas"]["PendingView"];
             /** Preset Id */
             preset_id: string | null;
@@ -671,6 +733,15 @@ export interface components {
             rendered: string | null;
             /** Variables */
             variables: string[];
+        };
+        /** UsageQuotaOverride */
+        UsageQuotaOverride: {
+            /** Five Hour Pct */
+            five_hour_pct?: number | null;
+            /** Seven Day Pct */
+            seven_day_pct?: number | null;
+            /** Seven Day Soft Pct */
+            seven_day_soft_pct?: number | null;
         };
         /** UserView */
         UserView: {
