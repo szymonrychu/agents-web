@@ -32,7 +32,7 @@ const PRESETS = [
   { id: 'pa', name: 'Alpha preset', project: 'alpha', is_default: false },
   { id: 'pb', name: 'Beta preset', project: 'beta', is_default: false },
 ]
-const wrap = (ui: React.ReactElement) => render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>)
+const wrap = (ui: React.ReactElement) => render(<MemoryRouter><ThemeProvider theme={theme}>{ui}</ThemeProvider></MemoryRouter>)
 const session = (id: string, project: string, superleader = false) =>
   ({ id, slug: id, project, desired: 'active', status: {}, summary: { state: 'idle', ready: 1, replicas: 1 }, spec: superleader ? { session_messaging: true } : {} }) as unknown as SessionView
 
@@ -88,7 +88,7 @@ describe('project filter', () => {
     matrix.getSettings.mockResolvedValue({ default_preset_id: null, preamble: null, default_preamble: 'D' })
     const r = (id: string, preset_id: string) => ({ room_id: id, alias: null, name: `Room ${id}`, kind: 'dm', membership: 'join', encrypted: false, message_request: false, member_count: 2, access: { state: 'allowed', reason: 'x', rule_id: 1 }, preset_id, trigger: null, effective_preset_id: preset_id, effective_trigger: 'all', queued: 0, last_event_at: null, session: null, agents_may_initiate: false, anonymize_names: false, binding: null, pending: { allowed: true, denied_count: 0, denied_senders: [], invited: false, inviter: null, last_denied_at: null, message_request: false } })
     matrix.listRooms.mockResolvedValue([r('!a', 'pa'), r('!b', 'pb')])
-    wrap(<MemoryRouter><ChatsPage onBack={() => {}} /></MemoryRouter>)
+    wrap(<ChatsPage onBack={() => {}} />)
     await screen.findByText('Room !a')
     expect(screen.queryByText('Room !b')).toBeNull()
   })
