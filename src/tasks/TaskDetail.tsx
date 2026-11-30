@@ -22,7 +22,7 @@ import { DecisionCard } from './DecisionCard'
 import { MindmapLinksPanel } from './MindmapLinksPanel'
 import { TodoList } from './TodoList'
 import { useTaskStream } from './useTaskStream'
-import { sessionPath } from '../sessions/paths'
+import { useSessionPath } from '../sessions/paths'
 import { useProjectPath } from '../backends/paths'
 
 const POLL_MS = 10000
@@ -70,10 +70,11 @@ function SpecLink({ task, save }: { task: Task; save: (patch: Omit<TaskPatch, 'v
     }
   }
   const linked = task.spec ?? null
+  const withProject = useProjectPath()
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
       <Typography color="text.secondary">Spec</Typography>
-      {linked === null ? <Typography>None</Typography> : <Link component={RouterLink} to={specPath(linked)}>{linked}</Link>}
+      {linked === null ? <Typography>None</Typography> : <Link component={RouterLink} to={withProject(specPath(linked))}>{linked}</Link>}
       {specs === null ? (
         <Button size="small" onClick={() => void open()}>{linked === null ? 'Set spec' : 'Change spec'}</Button>
       ) : (
@@ -132,16 +133,18 @@ function Comments({ task, onChanged }: { task: Task; onChanged: () => void }) {
 }
 
 function NotFound({ taskKey }: { taskKey: string }) {
+  const withProject = useProjectPath()
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-start' }}>
       <Typography>{`Task ${taskKey} not found`}</Typography>
-      <Button component={RouterLink} to="/tasks">Back to tasks</Button>
+      <Button component={RouterLink} to={withProject('/tasks')}>Back to tasks</Button>
     </Box>
   )
 }
 
 export function TaskDetail({ taskKey }: { taskKey: string }) {
   const withProject = useProjectPath()
+  const toSession = useSessionPath()
   const { data: task, error, refresh } = usePoll(() => getTask(taskKey), POLL_MS, [taskKey])
   const [actionError, setActionError] = useState<Error | null>(null)
   const [stale, setStale] = useState(false)
@@ -171,7 +174,7 @@ export function TaskDetail({ taskKey }: { taskKey: string }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <Button component={RouterLink} to="/tasks">All tasks</Button>
+        <Button component={RouterLink} to={withProject('/tasks')}>All tasks</Button>
         <Typography color="text.secondary">{task.key}</Typography>
         <Typography component="h1" sx={{ fontSize: TOKENS.fontSizes.lg }}>{task.title}</Typography>
         <Chip size="small" label={task.status.replace('_', ' ')} />
@@ -197,7 +200,7 @@ export function TaskDetail({ taskKey }: { taskKey: string }) {
         {task.waiting_sessions.length === 0 && <Typography color="text.secondary">No session is waiting</Typography>}
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
           {task.waiting_sessions.map((w) => (
-            <Link key={w.session_id} component={RouterLink} to={withProject(sessionPath(w.session_id))}>{w.slug ?? w.session_id}</Link>
+            <Link key={w.session_id} component={RouterLink} to={toSession(w.session_id)}>{w.slug ?? w.session_id}</Link>
           ))}
         </Box>
       </Section>

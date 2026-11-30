@@ -7,6 +7,8 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 import { ApiError } from '../api/client'
+import { useProjectPath } from '../backends/paths'
+import { specPath } from '../specs/paths'
 import { formatAge, useNow } from '../chat/agentAge'
 import { ConfirmDialog } from '../layout/ConfirmDialog'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
@@ -35,6 +37,7 @@ export function SpecQueuePanel({ project }: { project: string }) {
   const { data, error, refresh } = usePoll(async () => (await listSpecQueue(project)).find((q) => q.project === project) ?? OFF(project), POLL_MS, [project])
   const now = useNow()
   const phone = useLayout() === 'phone'
+  const withProject = useProjectPath()
   const [sessions, setSessions] = useState<string | null>(null)
   const [usage, setUsage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -97,7 +100,7 @@ export function SpecQueuePanel({ project }: { project: string }) {
   ]
   const columns: Column<QueueItem>[] = [
     { key: 'position', label: '#', role: 'meta', render: (item) => item.position },
-    { key: 'spec', label: 'Spec', role: 'primary', render: (item) => <RouterLink to={`/specs/${encodeURIComponent(item.spec)}`}>{item.spec}</RouterLink> },
+    { key: 'spec', label: 'Spec', role: 'primary', render: (item) => <RouterLink to={withProject(specPath(item.spec))}>{item.spec}</RouterLink> },
     { key: 'title', label: 'Title', role: 'secondary', render: (item) => item.title },
     { key: 'queued', label: 'Queued', role: 'meta', render: (item) => `${formatAge(now - Date.parse(item.created_at))} ago` },
   ]

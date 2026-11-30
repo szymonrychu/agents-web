@@ -40,9 +40,9 @@ const session = (id: string, slug: string, state: SessionView['summary']['state'
 })
 const SESSIONS = [session('c1', 'alpha', 'working', 40), session('c2', 'bravo', 'waiting', 90)]
 
-function setup(over: Partial<Parameters<typeof TopBar>[0]> = {}) {
+function setup(over: Partial<Parameters<typeof TopBar>[0]> = {}, path = '/') {
   const props = { sessions: SESSIONS, selectedId: 'c2', onSelect: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn(), onInitScripts: vi.fn(), onPermissions: vi.fn(), onRestart: vi.fn(), onSessionUpdated: vi.fn(), settingsCategories: [], onOpenProposals: vi.fn(), attention: new Map(), onOpenDecisions: vi.fn(), ...over }
-  render(<MemoryRouter><ProjectProvider><ThemeProvider theme={theme}><TopBar {...props} /></ThemeProvider></ProjectProvider></MemoryRouter>)
+  render(<MemoryRouter initialEntries={[path]}><ProjectProvider><ThemeProvider theme={theme}><TopBar {...props} /></ThemeProvider></ProjectProvider></MemoryRouter>)
   return props
 }
 
@@ -155,6 +155,12 @@ describe('TopBar', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
     const link = screen.getByRole('menuitem', { name: 'Tasks' })
     expect(link.getAttribute('href')).toBe('/tasks?session=c1')
+  })
+
+  test('session Tasks link keeps ?project=', () => {
+    setup({}, '/sessions?project=alpha')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
+    expect(screen.getByRole('menuitem', { name: 'Tasks' }).getAttribute('href')).toBe('/tasks?session=c1&project=alpha')
   })
 
   test('restart menu item calls onRestart', () => {

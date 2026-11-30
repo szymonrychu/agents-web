@@ -1,7 +1,6 @@
 /** Read-only view of a project's chat room (leader posts, newest last). */
 import { useRef, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
-import { useProjectPath } from '../backends/paths'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
@@ -13,7 +12,7 @@ import { TOKENS } from '../theme'
 import { FormError, usePoll } from '../triggers'
 import { listProjectMessages } from './api'
 import type { ProjectPost } from './api'
-import { sessionPath } from '../sessions/paths'
+import { useSessionPath } from '../sessions/paths'
 
 const ROOM_POLL_MS = 10_000
 const PAGE = 50
@@ -26,7 +25,7 @@ const merge = (a: ProjectPost[], b: ProjectPost[]) => {
 }
 
 export function ProjectRoom({ slug, onClose }: { slug: string; onClose: () => void }) {
-  const withProject = useProjectPath()
+  const toSession = useSessionPath()
   const [posts, setPosts] = useState<ProjectPost[]>([])
   const [olderBefore, setOlderBefore] = useState<number | null>(null)
   const [olderError, setOlderError] = useState<Error | null>(null)
@@ -76,7 +75,7 @@ export function ProjectRoom({ slug, onClose }: { slug: string; onClose: () => vo
           {posts.map((p) => (
             <Box component="li" key={p.id}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Link component={RouterLink} to={withProject(sessionPath(p.sender_session_id))}>{p.from}</Link>
+                <Link component={RouterLink} to={toSession(p.sender_session_id)}>{p.from}</Link>
                 {p.sender_kind === 'superleader' && <Chip size="small" color="primary" label="superleader" />}
                 <Typography variant="caption" color="text.secondary">{new Date(p.at).toLocaleString()}</Typography>
                 {p.to.map((t) => <Chip key={t} size="small" variant="outlined" label={t} />)}

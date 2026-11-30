@@ -2,24 +2,24 @@ import { useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Link from '@mui/material/Link'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import { Link as RouterLink, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { LabelChips } from '../labels/LabelChips'
 import { LabelEditor } from '../labels/LabelEditor'
 import { useProject } from '../projects/ProjectContext'
 import { FormError, usePoll } from '../triggers'
 import { listSpecs, type SpecSummary, type SpecPage, type SpecStatus } from './api'
 import { specPath } from './paths'
+import { ProjectLink } from '../backends/ProjectLink'
 import { useSpecStream } from './useSpecStream'
 import { PageHeader } from '../layout/PageHeader'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
 
 const COLUMNS = (addLabel: (label: string) => void): Column<SpecSummary>[] => [
-  { key: 'key', label: 'Key', role: 'primary', render: (s) => <Link component={RouterLink} to={specPath(s.key)}>{s.key}</Link> },
+  { key: 'key', label: 'Key', role: 'primary', render: (s) => <ProjectLink to={specPath(s.key)}>{s.key}</ProjectLink> },
   { key: 'name', label: 'Name', role: 'meta', render: (s) => s.name || '-' },
   { key: 'title', label: 'Title', role: 'secondary', render: (s) => s.title },
   { key: 'status', label: 'Status', role: 'meta', render: (s) => <Chip size="small" label={s.status} /> },

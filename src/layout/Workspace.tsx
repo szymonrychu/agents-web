@@ -1,4 +1,4 @@
-/** The workspace of one session: the progress panel (when given) and chat side by side with draggable separators. */
+/** The workspace of one session: the progress panel and chat side by side with draggable separators. */
 import CloseFullscreen from '@mui/icons-material/CloseFullscreen'
 import FilterNone from '@mui/icons-material/FilterNone'
 import Minimize from '@mui/icons-material/Minimize'
@@ -18,7 +18,7 @@ import { useLayout } from './useLayout'
 
 export interface WorkspaceProps {
   sessionId: string
-  /** Left progress panel; without it the workspace is the chat alone. */
+  /** Left progress panel; omitted, the workspace shows the chat only. */
   progress?: ReactNode
   chat: ReactNode
 }
@@ -166,7 +166,7 @@ function ChatOnly({ sessionId, chat }: { sessionId: string; chat: ReactNode }) {
   )
 }
 
-function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
+function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps & { progress: ReactNode }) {
   const key = layoutKey(sessionId)
   const [layout, setLayout] = useState<PanelLayout>(() => parseLayout(loadJson<unknown>(key, null)))
   const layoutClass = useLayout()
@@ -187,5 +187,5 @@ function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
  */
 export function Workspace(props: WorkspaceProps) {
   if (props.progress == null) return <ChatOnly key={props.sessionId} sessionId={props.sessionId} chat={props.chat} />
-  return <SessionWorkspace key={props.sessionId} {...props} />
+  return <SessionWorkspace key={props.sessionId} {...props} progress={props.progress} />
 }

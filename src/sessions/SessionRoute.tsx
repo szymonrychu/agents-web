@@ -3,6 +3,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useOutletContext, useParams } from 'react-router'
 import { ChatView } from '../chat/ChatView'
+import { isConfigured } from '../config/backends'
 import { NotFound } from '../layout/NotFound'
 import { Workspace } from '../layout/Workspace'
 import { SpecProgressPanel } from '../progress/SpecProgressPanel'
@@ -30,12 +31,12 @@ export function SessionsIndex() {
   return <SessionsPage onOpen={useOutletContext<SessionsOutlet>().show} />
 }
 
-/** `/sessions/<slug or id>`: that session's workspace; not found once the sessions are loaded and none matches. */
+/** `/sessions/<slug or id>`: that session's workspace; not found once the sessions loaded without error and none matches (the shell shows a load error). */
 export function SessionRoute() {
   const { ref } = useParams()
   const { state, dismiss } = useOutletContext<SessionsOutlet>()
   const entry = findSession(state.sessions, ref)
-  if (!entry) return state.loaded ? <NotFound /> : null
+  if (!entry) return state.loaded && !state.error ? <NotFound /> : null
   if (entry.discarded) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -48,7 +49,7 @@ export function SessionRoute() {
     <Box sx={{ flexGrow: 1, minHeight: 0 }}>
       <Workspace
         sessionId={entry.session.id}
-        progress={<SpecProgressPanel sessionId={entry.session.id} />}
+        progress={isConfigured('taskboard') ? <SpecProgressPanel sessionId={entry.session.id} /> : undefined}
         chat={<ChatView session={entry.session} agents={sortedAgents(entry)} />}
       />
     </Box>

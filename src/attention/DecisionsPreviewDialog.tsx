@@ -7,13 +7,12 @@ import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { Link as RouterLink } from 'react-router'
 import type { SessionView } from '../api/client'
 import { answerApprovals } from '../approvals/api'
+import { ProjectLink } from '../backends/ProjectLink'
 import type { Task } from '../tasks/api'
 import { DecisionCard } from '../tasks/DecisionCard'
 import { taskPath } from '../tasks/paths'
@@ -86,7 +85,7 @@ export function DecisionsPreviewDialog({ session, tasks, onClose, onChanged }: D
         {groups.map(({ task, open }) => (
           <Box key={task.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-              <Link component={RouterLink} to={taskPath(task.key)}>{task.key}</Link>
+              <ProjectLink to={taskPath(task.key)}>{task.key}</ProjectLink>
               <Typography component="span">{task.title}</Typography>
             </Box>
             {open.map((d) => (

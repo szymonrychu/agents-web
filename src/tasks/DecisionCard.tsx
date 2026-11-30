@@ -11,11 +11,13 @@ import RadioGroup from '@mui/material/RadioGroup'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ApiError } from '../api/client'
+import { useProjectPath } from '../backends/paths'
 import { Markdown } from '../markdown/Markdown'
 import { Link as RouterLink } from 'react-router'
 import { FormError } from '../triggers'
 import { ApprovalCard } from '../approvals/ApprovalCard'
 import { answerDecision, type AnswerIn, type Decision } from './api'
+import { taskPath } from './paths'
 
 export interface DecisionCardProps {
   taskKey: string
@@ -40,6 +42,7 @@ function QuestionCard({ taskKey, decision, onChanged }: DecisionCardProps) {
   const [error, setError] = useState<Error | null>(null)
   const [already, setAlready] = useState(false)
   const [busy, setBusy] = useState(false)
+  const withProject = useProjectPath()
 
   const header = (
     <>
@@ -61,7 +64,7 @@ function QuestionCard({ taskKey, decision, onChanged }: DecisionCardProps) {
         </Typography>
         {decision.status === 'withdrawn' && decision.superseded_by != null && (
           decision.superseded_by_task_key ? (
-            <Link component={RouterLink} to={`/tasks/${decision.superseded_by_task_key}`}>
+            <Link component={RouterLink} to={withProject(taskPath(decision.superseded_by_task_key))}>
               {`Superseded by decision #${decision.superseded_by}`}
             </Link>
           ) : (

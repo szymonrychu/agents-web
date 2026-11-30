@@ -49,6 +49,7 @@ export async function loadSpecProgress(sessionId: string): Promise<SpecProgress 
   const mine = await listAllTasks({ session: sessionId, status: 'active' })
   const key = sessionSpecKey(mine)
   if (key === null) return null
+  // The steps endpoint returns the whole plan in one response (StepList has no cursor), so one call is every step.
   const [spec, tasks, steps] = await Promise.all([getSpec(key), listAllTasks({ spec: key, status: 'all' }), listSteps(key)])
   const stepKeys = new Set(steps.items.map((s) => s.key))
   return { spec, tasks: tasks.filter((t) => t.step === null && !stepKeys.has(t.key)), steps: steps.items }

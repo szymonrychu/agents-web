@@ -25,6 +25,7 @@ import Typography from '@mui/material/Typography'
 import CloseIcon from '@mui/icons-material/Close'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useProjectPath } from '../backends/paths'
 import { safeArea } from '../layout/safeArea'
 import { useLayout } from '../layout/useLayout'
 import { useProject } from '../projects/ProjectContext'
@@ -66,6 +67,7 @@ export function MindmapsPage() {
   const { mapKey } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const withProject = useProjectPath()
   const nodeKey = params.get('node')
   // The phone drawer keeps the last node through its exit transition instead of sliding out empty.
   const [drawerKey, setDrawerKey] = useState(nodeKey)
@@ -117,19 +119,19 @@ export function MindmapsPage() {
     return () => { live = false }
   }, [enabled, mapKey, refresh])
 
-  const select = (n: NodeStub) => navigate(mapPath(n.map, { node: n.key }))
-  const openNode = (key: string) => navigate(mapPath(mapKey, { node: key, direction: directionKey ?? undefined }))
+  const select = (n: NodeStub) => navigate(withProject(mapPath(n.map, { node: n.key })))
+  const openNode = (key: string) => navigate(withProject(mapPath(mapKey, { node: key, direction: directionKey ?? undefined })))
   /** `?direction=` always shows the directions tab; picking Graph drops it from the URL. */
   const tab = directionKey ? 'directions' : pickedTab
   const pickTab = (t: MapTab) => {
     setPickedTab(t)
-    if (t === 'graph' && directionKey) navigate(mapPath(mapKey, { node: nodeKey ?? undefined }))
+    if (t === 'graph' && directionKey) navigate(withProject(mapPath(mapKey, { node: nodeKey ?? undefined })))
   }
   const closeDialog = () => setDialog(undefined)
   const saved = () => { closeDialog(); reload() }
 
   if (!enabled) return <Typography color="text.secondary">The mindmap backend is not configured</Typography>
-  const closeNode = () => navigate(mapPath(mapKey, { direction: directionKey ?? undefined }))
+  const closeNode = () => navigate(withProject(mapPath(mapKey, { direction: directionKey ?? undefined })))
   const selectedNode = nodeKey !== null && graph?.nodes.some((n) => n.key === nodeKey) ? nodeKey : null
 
   const panelFor = (key: string) => (
@@ -137,10 +139,10 @@ export function MindmapsPage() {
       key={key}
       nodeKey={key}
       mapKey={mapKey}
-      onOpenMap={(m, k) => navigate(mapPath(m, { node: k }))}
+      onOpenMap={(m, k) => navigate(withProject(mapPath(m, { node: k })))}
       refreshKey={refresh}
       onChanged={reload}
-      onDeleted={() => { navigate(mapPath(mapKey)); reload() }}
+      onDeleted={() => { navigate(withProject(mapPath(mapKey))); reload() }}
       onOpenNode={openNode}
       descendants={graph?.nodes.some((n) => n.key === key) ? countDescendants(graph.nodes, key) : undefined}
     />
@@ -149,7 +151,7 @@ export function MindmapsPage() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0, gap: 1 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Button component={RouterLink} to="/">Back</Button>
+        <Button component={RouterLink} to={withProject('/')}>Back</Button>
         <Typography variant="h6" component="h1">Mindmaps</Typography>
       </Stack>
       <FormError error={error instanceof Error ? error : undefined} />
@@ -166,12 +168,12 @@ export function MindmapsPage() {
             {projects.map((p) => <MenuItem key={p.project} value={p.project}>{`${p.project} (${p.maps})`}</MenuItem>)}
           </TextField>
           <Box sx={{ mt: 1 }}>
-            <SearchBox project={project} onOpen={(h) => navigate(mapPath(h.map, { node: h.key }))} />
+            <SearchBox project={project} onOpen={(h) => navigate(withProject(mapPath(h.map, { node: h.key })))} />
           </Box>
           <Button fullWidth size="small" sx={{ my: 1 }} onClick={() => setDialog('new-map')}>New map</Button>
           <List dense disablePadding>
             {maps.map((m) => (
-              <ListItemButton key={m.key} selected={m.key === mapKey} component={RouterLink} to={mapPath(m.key)} onClick={() => setNavOpen(false)}>
+              <ListItemButton key={m.key} selected={m.key === mapKey} component={RouterLink} to={withProject(mapPath(m.key))} onClick={() => setNavOpen(false)}>
                 <ListItemText primary={m.title} secondary={`${m.key} - ${m.project}${m.key === map?.key && graph ? ` - ${nodeCount(graph, m.key)}` : ''}`} />
                 {(openDirections.get(m.key) ?? 0) > 0 && <Chip size="small" color="warning" sx={{ mr: 0.5 }} label={`${openDirections.get(m.key)} open ${openDirections.get(m.key) === 1 ? 'direction' : 'directions'}`} />}
                 <Chip size="small" label={m.kind} />
@@ -246,10 +248,10 @@ export function MindmapsPage() {
         </Drawer>
       )}
 
-      {dialog === 'new-map' && <MapDialog project={project ?? undefined} onClose={closeDialog} onSaved={(m) => { closeDialog(); reload(); navigate(mapPath(m.key)) }} />}
+      {dialog === 'new-map' && <MapDialog project={project ?? undefined} onClose={closeDialog} onSaved={(m) => { closeDialog(); reload(); navigate(withProject(mapPath(m.key))) }} />}
       {dialog === 'edit-map' && map && <MapDialog map={map} onClose={closeDialog} onSaved={saved} />}
       {dialog === 'archive-map' && map && <ArchiveDialog target={{ kind: 'map', item: map }} onClose={closeDialog} onSaved={saved} />}
-      {dialog === 'delete-map' && map && <DeleteDialog target={{ kind: 'map', key: map.key, label: map.title }} onClose={closeDialog} onDeleted={() => { closeDialog(); navigate(mapPath()); reload() }} />}
+      {dialog === 'delete-map' && map && <DeleteDialog target={{ kind: 'map', key: map.key, label: map.title }} onClose={closeDialog} onDeleted={() => { closeDialog(); navigate(withProject(mapPath())); reload() }} />}
       {dialog === 'link-map' && map && <LinkDialog target={{ kind: 'map', key: map.key }} onClose={closeDialog} onSaved={saved} />}
       {dialog === 'direction-map' && map && <DirectionDialog mapKey={map.key} onClose={closeDialog} onSaved={saved} />}
       {dialog === 'new-node' && map && <NodeDialog mapKey={map.key} parent={selectedNode ?? map.root} onClose={closeDialog} onSaved={(n) => { closeDialog(); reload(); openNode(n.key) }} />}

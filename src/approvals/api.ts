@@ -15,6 +15,8 @@ export interface ApprovalQuery {
   status?: 'open' | 'answered' | 'withdrawn' | 'expired' | 'all'
   session?: string
   project?: string | null
+  /** Page size; the taskboard defaults to 100 and allows at most 200. */
+  limit?: number
 }
 export interface ApprovalAnswer {
   id: number
@@ -29,6 +31,7 @@ export function listApprovals(opts: ApprovalQuery = {}): Promise<{ items: Approv
   if (opts.status) q.set('status', opts.status)
   if (opts.session) q.set('session', opts.session)
   if (opts.project) q.set('project', opts.project)
+  if (opts.limit) q.set('limit', String(opts.limit))
   const s = q.toString()
   return req('GET', `/approvals${s ? `?${s}` : ''}`)
 }
