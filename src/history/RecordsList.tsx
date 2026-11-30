@@ -9,6 +9,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { preview } from '../common/preview'
 import { MONO_FONT, TOKENS } from '../theme'
 import { FormError } from '../triggers'
 import { listRecords } from './api'
@@ -22,11 +23,6 @@ export interface RecordsListProps {
   sessionId: string
   /** Record kind to count, from the session's `record_counts`. */
   kindCounts: Readonly<Record<string, number>>
-}
-
-const preview = (body: unknown): string => {
-  const text = typeof body === 'string' ? body : JSON.stringify(body) ?? ''
-  return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}...` : text
 }
 
 function pageQuery(kind: string, applied: { q: string; regex: boolean }, afterId: number): RecordsQuery {
@@ -48,7 +44,7 @@ function RecordRow({ record }: { record: RecordView }) {
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>{record.ts ? new Date(record.ts).toLocaleString() : ''}</Typography>
         {record.truncated && <Chip size="small" color="warning" variant="outlined" label="truncated" />}
         <Typography noWrap sx={{ flexGrow: 1, minWidth: 0, fontFamily: MONO_FONT, fontSize: TOKENS.fontSizes.sm, color: 'text.secondary' }}>
-          {open ? '' : preview(record.body)}
+          {open ? '' : preview(record.body, PREVIEW_CHARS)}
         </Typography>
         <Button size="small" aria-label={`${open ? 'Hide' : 'Show'} record ${record.id}`} onClick={() => setOpen(!open)}>
           {open ? 'Hide' : 'Show'}

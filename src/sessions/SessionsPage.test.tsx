@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { SessionView } from '../api/client'
@@ -58,6 +58,30 @@ describe('SessionsPage', () => {
     expect(api.listSessions).toHaveBeenLastCalledWith([], 'infra')
     expect(within(row('alpha')).getByText('infra', { selector: '.MuiChip-label' })).toBeTruthy()
     ctx.project = null
+  })
+
+  test('Effective spec opens the panel with the sessions origins', async () => {
+    api.listSessions.mockResolvedValue([{ ...LIST[0], spec: { model: 'opus' }, overrides: { model: { value: 'opus', origin: 'manual' } } }])
+    wrap()
+    await screen.findByText('alpha')
+    await userEvent.click(within(row('alpha')).getByRole('button', { name: 'Effective spec of alpha' }))
+    expect(within(await screen.findByTestId('spec-model')).getByText('manual')).toBeTruthy()
+  })
+
+  test('the effective spec panel follows list refreshes and closes when the session is gone', async () => {
+    api.listSessions.mockResolvedValue([{ ...LIST[0], spec: { model: 'opus' } }])
+    wrap()
+    await screen.findByText('alpha')
+    await userEvent.click(within(row('alpha')).getByRole('button', { name: 'Effective spec of alpha' }))
+    expect(within(await screen.findByTestId('spec-model')).getByText('opus')).toBeTruthy()
+    api.listSessions.mockResolvedValue([{ ...LIST[0], spec: { model: 'sonnet' } }])
+    fireEvent.click(screen.getByText('New session', { selector: 'button' }))
+    fireEvent.click(screen.getByText('Create'))
+    await waitFor(() => expect(within(screen.getByTestId('spec-model')).getByText('sonnet')).toBeTruthy())
+    api.listSessions.mockResolvedValue([LIST[1]])
+    fireEvent.click(screen.getByText('New session', { selector: 'button' }))
+    fireEvent.click(screen.getByText('Create'))
+    await waitFor(() => expect(screen.queryByTestId('spec-model')).toBeNull())
   })
 
   test('Move to project opens the dialog and reloads after a move', async () => {

@@ -16,6 +16,7 @@ import { DateTime } from '../common/DateTime'
 import { PageHeader } from '../layout/PageHeader'
 import { ResponsiveTable, type Column } from '../layout/ResponsiveTable'
 import { DiscardSessionDialog } from './DiscardSessionDialog'
+import { EffectiveSpecPanel } from './EffectiveSpecPanel'
 import { MoveProjectDialog } from './MoveProjectDialog'
 import { NewSessionDialog } from './NewSessionDialog'
 
@@ -69,6 +70,8 @@ export function SessionsPage({ onOpen }: SessionsPageProps) {
   const { project } = useProject()
   const [moving, setMoving] = useState<SessionView | null>(null)
   const [discarding, setDiscarding] = useState<SessionView | null>(null)
+  // The panel follows the list: it keeps the id and shows the current row, and closes when the session is gone.
+  const [inspectingId, setInspectingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   // Server-side filter: sessions carrying any of these labels.
@@ -84,6 +87,7 @@ export function SessionsPage({ onOpen }: SessionsPageProps) {
       .then((list) => {
         if (cancelled) return
         setSessions([...list].sort((a, b) => a.slug.localeCompare(b.slug)))
+        setInspectingId((id) => (list.some((c) => c.id === id) ? id : null))
         setError(null)
         setLoaded(true)
       })
@@ -95,6 +99,7 @@ export function SessionsPage({ onOpen }: SessionsPageProps) {
     }
   }, [version, filter, project])
 
+  const inspecting = sessions.find((c) => c.id === inspectingId)
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'auto' }}>
       <PageHeader title="Sessions">
@@ -113,6 +118,7 @@ export function SessionsPage({ onOpen }: SessionsPageProps) {
         cardLabel={(c) => `Session ${c.slug}`}
         actions={(c) => [
           { label: 'Open', ariaLabel: `Open ${c.slug}`, onClick: () => onOpen(c.id) },
+          { label: 'Effective spec', ariaLabel: `Effective spec of ${c.slug}`, onClick: () => setInspectingId(c.id) },
           { label: 'Move to project', ariaLabel: `Move ${c.slug} to project`, onClick: () => setMoving(c) },
           { label: 'Discard', ariaLabel: `Discard ${c.slug}`, color: 'error', onClick: () => setDiscarding(c) },
         ]}
@@ -136,6 +142,7 @@ export function SessionsPage({ onOpen }: SessionsPageProps) {
           }}
         />
       )}
+      {inspecting && <EffectiveSpecPanel open session={inspecting} onClose={() => setInspectingId(null)} />}
       {discarding && (
         <DiscardSessionDialog
           open

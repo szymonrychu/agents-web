@@ -40,7 +40,7 @@ export const EMPTY_DRAFT: OverridesDraft = {
   quotaFiveHour: '', quotaSevenDay: '', quotaSevenDaySoft: '', cpuRequest: '', memRequest: '', cpuLimit: '', memLimit: '',
 }
 
-const text = (n: number | string | null | undefined): string => (n === null || n === undefined ? '' : String(n))
+export const text = (n: number | string | null | undefined): string => (n === null || n === undefined ? '' : String(n))
 
 const quotaDraft = (q: Overrides['usage_quota']) => ({
   quotaFiveHour: text(q?.five_hour_pct), quotaSevenDay: text(q?.seven_day_pct), quotaSevenDaySoft: text(q?.seven_day_soft_pct),
