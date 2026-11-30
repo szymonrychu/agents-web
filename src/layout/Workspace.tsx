@@ -6,8 +6,6 @@ import OpenInFull from '@mui/icons-material/OpenInFull'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import { styled } from '@mui/material/styles'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Group, type GroupImperativeHandle, type Layout, Panel, type PanelImperativeHandle, Separator } from 'react-resizable-panels'
@@ -96,30 +94,12 @@ function PanelFrame({ name, layout, onLayout, children }: PanelFrameProps) {
   )
 }
 
+/** Phones stack the progress slot (a collapsible strip) above the chat. */
 function Phone({ slots }: { slots: Record<PanelName, ReactNode> }) {
-  const [shown, setShown] = useState<PanelName>('chat')
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <ToggleButtonGroup
-        exclusive
-        fullWidth
-        size="small"
-        aria-label="Panel"
-        value={shown}
-        onChange={(_e, next: PanelName | null) => next && setShown(next)}
-        sx={{ pb: 1 }}
-      >
-        {PANELS.map((name) => (
-          <ToggleButton key={name} value={name}>
-            {TITLES[name]}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-      {PANELS.map((name) => (
-        <Box key={name} hidden={name !== shown} sx={{ display: name === shown ? 'block' : 'none', flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-          {slots[name]}
-        </Box>
-      ))}
+      <Box sx={{ flexShrink: 0 }}>{slots.progress}</Box>
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>{slots.chat}</Box>
     </Box>
   )
 }

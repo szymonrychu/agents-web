@@ -181,26 +181,16 @@ describe('Workspace', () => {
     expect([grow('progress'), grow('chat')]).toEqual([30, 70])
   })
 
-  test('iPhone landscape shows one panel at a time', () => {
-    setViewport(844, { coarse: true, height: 390 })
+  test.each([
+    ['portrait', 400, {}],
+    ['iPhone landscape', 844, { coarse: true, height: 390 }],
+  ])('a %s phone stacks the progress slot above the chat, both shown', (_name, width, opts) => {
+    setViewport(width, opts)
     mount()
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
-    expect(screen.getByRole('group', { name: 'Panel' })).toBeTruthy()
-  })
-
-  test('phone_two_way_switch', () => {
-    setViewport(400)
-    mount()
-    expect(screen.queryAllByRole('separator')).toHaveLength(0)
-    const group = screen.getByRole('group', { name: 'Panel' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Progress', 'Chat'])
-    expect(screen.getByRole('button', { name: 'Chat' }).getAttribute('aria-pressed')).toBe('true')
-    const visible = () => ['progress', 'chat'].filter((n) => screen.getByTestId(`slot-${n}`).closest('[hidden]') === null)
-    expect(visible()).toEqual(['chat'])
-    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
-    expect(visible()).toEqual(['progress'])
-    fireEvent.click(screen.getByRole('button', { name: 'Progress' }))
-    expect(visible()).toEqual(['progress'])
+    const [progress, chat] = [screen.getByTestId('slot-progress'), screen.getByTestId('slot-chat')]
+    expect(progress.closest('[hidden]') ?? chat.closest('[hidden]')).toBeNull()
+    expect(progress.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   test('maximized_restore_returns_previous_layout', () => {
