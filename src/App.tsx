@@ -53,8 +53,6 @@ function Shell() {
     sessions: all.sessions,
     attention,
     show,
-    // the created session enters state first, so its page never renders as not found while the stream catches up
-    onCreated: (c) => { update(c); navigate(sessionPath(c.slug, location.search)) },
     openView,
     hasEntry: (id) => entries.some((e) => e.id === id),
   })

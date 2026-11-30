@@ -70,6 +70,9 @@ export const BACKEND_MENUS: Record<string, MenuEntry[]> = {
   mindmap: [mindmapMenu],
 }
 
+/** The path of a settings section (a menu entry id): `/settings/<id>`. */
+export const settingsPath = (id: string): string => `/settings/${encodeURIComponent(id)}`
+
 export function menuEntries(config: RuntimeConfig): MenuEntry[] {
   const entries: MenuEntry[] = []
   for (const { id } of config.backends) {
