@@ -178,19 +178,20 @@ function Desktop({ layout, onLayout, slots }: { layout: PanelLayout; onLayout: (
   )
 }
 
+function ChatOnly({ sessionId, chat }: { sessionId: string; chat: ReactNode }) {
+  return (
+    <Box data-testid="workspace" data-session={sessionId} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <Box sx={{ flexGrow: 1, minHeight: 0, minWidth: 0, overflow: 'auto' }}>{chat}</Box>
+    </Box>
+  )
+}
+
 function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
   const key = layoutKey(sessionId)
   const [layout, setLayout] = useState<PanelLayout>(() => parseLayout(loadJson<unknown>(key, null)))
   const layoutClass = useLayout()
   useEffect(() => saveJson(key, serialiseLayout(layout)), [key, layout])
   const slots = { progress, chat }
-  if (progress === undefined) {
-    return (
-      <Box data-testid="workspace" data-session={sessionId} sx={{ height: '100%', minHeight: 0, overflow: 'auto' }}>
-        {chat}
-      </Box>
-    )
-  }
   return (
     <Box data-testid="workspace" data-session={sessionId} sx={{ height: '100%', minHeight: 0 }}>
       {layoutClass === 'phone' ? <Phone slots={slots} /> : <Desktop layout={layout} onLayout={setLayout} slots={slots} />}
@@ -205,5 +206,6 @@ function SessionWorkspace({ sessionId, progress, chat }: WorkspaceProps) {
  * @param chat - slot for the chat panel.
  */
 export function Workspace(props: WorkspaceProps) {
+  if (props.progress == null) return <ChatOnly key={props.sessionId} sessionId={props.sessionId} chat={props.chat} />
   return <SessionWorkspace key={props.sessionId} {...props} />
 }

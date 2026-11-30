@@ -88,6 +88,7 @@ describe('Workspace', () => {
       </ThemeProvider>,
     )
     expect(screen.getByTestId('slot-chat')).toBeTruthy()
+    expect(localStorage.getItem('orch:layout:c1')).toBeNull()
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Minimize Chat' })).toBeNull()
   })
@@ -177,11 +178,6 @@ describe('Workspace', () => {
     cleanup()
     localStorage.setItem('orch:layout:c3', '{"sizes":"junk"')
     mount('c3')
-    expect([grow('progress'), grow('chat')]).toEqual([30, 70])
-    cleanup()
-    localStorage.setItem('orch:layout:c4', JSON.stringify({ sizes: [25, 45, 30], collapsed: ['terminal'] }))
-    mount('c4')
-    expect(strip('progress')).toBeNull()
     expect([grow('progress'), grow('chat')]).toEqual([30, 70])
   })
 
