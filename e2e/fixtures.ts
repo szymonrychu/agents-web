@@ -260,8 +260,8 @@ const projectSummary: ProjectSummary[] = [
 ]
 const specQueue: Taskboard['schemas']['SpecQueue'] = {
   projects: [
-    { items: [], max_active_sessions: null, max_usage_pct: null, project: 'default', state: 'off' },
-    { items: [], max_active_sessions: null, max_usage_pct: null, project: 'long-project', state: 'off' },
+    { items: [], max_active_sessions: null, max_usage_pct: null, enabled: false, project: 'default', state: 'off' },
+    { items: [], max_active_sessions: null, max_usage_pct: null, enabled: false, project: 'long-project', state: 'off' },
   ],
 }
 

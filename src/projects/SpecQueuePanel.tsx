@@ -2,6 +2,8 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
@@ -22,7 +24,7 @@ import type { ProjectQueue, QueueItem } from './autostartApi'
 const POLL_MS = 10_000
 const CHANGED = 'changed meanwhile, reloaded'
 
-const OFF = (project: string): ProjectQueue => ({ project, max_active_sessions: null, max_usage_pct: null, state: 'off', items: [] })
+const OFF = (project: string): ProjectQueue => ({ project, max_active_sessions: null, max_usage_pct: null, enabled: false, state: 'off', items: [] })
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)))
 const show = (n: number | null) => (n === null ? '' : String(n))
 
@@ -32,6 +34,9 @@ function parseLimit(text: string, max: number): number | null | undefined {
   const n = Number(text)
   return Number.isInteger(n) && n >= 1 && n <= max ? n : undefined
 }
+
+/** Off with both limits kept reads plain "autostart off"; off without limits asks for them. */
+const stateText = (q: ProjectQueue) => (!q.enabled && q.state === 'off' && q.max_active_sessions !== null && q.max_usage_pct !== null ? 'autostart off' : STATE_TEXT[q.state])
 
 export function SpecQueuePanel({ project }: { project: string }) {
   const { data, error, refresh } = usePoll(async () => (await listSpecQueue(project)).find((q) => q.project === project) ?? OFF(project), POLL_MS, [project])
@@ -75,6 +80,9 @@ export function SpecQueuePanel({ project }: { project: string }) {
       setSessions(null)
       setUsage(null)
     })
+  /** Flip autostart on or off with the stored limits; unsaved edits in the fields are not sent. */
+  const toggle = (enabled: boolean) =>
+    guarded(() => putAutostart(project, { max_active_sessions: queue.max_active_sessions, max_usage_pct: queue.max_usage_pct, enabled }))
   const confirmRemove = () => {
     const item = removing
     setRemoving(null)
@@ -129,7 +137,12 @@ export function SpecQueuePanel({ project }: { project: string }) {
           onChange={(e) => setUsage(e.target.value)}
         />
         <Button variant="contained" disabled={busy || sessionsValue === undefined || usageValue === undefined} onClick={() => void save()}>Save</Button>
-        <Typography color="text.secondary" sx={{ alignSelf: 'center' }}>{STATE_TEXT[queue.state]}</Typography>
+        <FormControlLabel
+          sx={{ alignSelf: 'center', m: 0 }}
+          label="Autostart"
+          control={<Switch checked={queue.enabled} disabled={busy} onChange={(e) => void toggle(e.target.checked)} />}
+        />
+        <Typography color="text.secondary" sx={{ alignSelf: 'center' }}>{stateText(queue)}</Typography>
       </Box>
       <FormError error={error} />
       <FormError error={actionError} />

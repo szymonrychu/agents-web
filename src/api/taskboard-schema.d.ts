@@ -142,6 +142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/taskboard/api/v1/specs/queue/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Limits */
+        patch: operations["patch_limits_taskboard_api_v1_specs_queue_limits_patch"];
+        trace?: never;
+    };
     "/taskboard/api/v1/specs/queue/{start_id}": {
         parameters: {
             query?: never;
@@ -657,6 +674,7 @@ export interface components {
         };
         /** ApprovalCreate */
         ApprovalCreate: {
+            answered?: components["schemas"]["ChatVerdict"] | null;
             /** Client Key */
             client_key?: string | null;
             /**
@@ -686,10 +704,28 @@ export interface components {
             verdict: "go" | "no_go";
         };
         /**
+         * AutostartPatch
+         * @description A superleader's partial change of a project's autostart: omitted keeps the stored value,
+         *     null unsets a limit; at least one of the three.
+         */
+        AutostartPatch: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Max Active Sessions */
+            max_active_sessions?: number | null;
+            /** Max Usage Pct */
+            max_usage_pct?: number | null;
+            /** Project */
+            project: string;
+        };
+        /**
          * AutostartPut
-         * @description Both keys are required; null unsets a limit (autostart stays off until both are set).
+         * @description Both limit keys are required; null unsets one (autostart stays off until both are set).
+         *     `enabled` omitted keeps the stored value.
          */
         AutostartPut: {
+            /** Enabled */
+            enabled?: boolean | null;
             /** Max Active Sessions */
             max_active_sessions: number | null;
             /** Max Usage Pct */
@@ -699,6 +735,8 @@ export interface components {
         AutostartView: {
             /** Configured */
             configured: boolean;
+            /** Enabled */
+            enabled: boolean;
             /** Max Active Sessions */
             max_active_sessions: number | null;
             /** Max Usage Pct */
@@ -707,6 +745,30 @@ export interface components {
             project: string;
             /** Updated At */
             updated_at: string | null;
+        };
+        /**
+         * ChatAnswer
+         * @description An answer the user already gave in chat, recorded at ask time.
+         */
+        ChatAnswer: {
+            /** Answer */
+            answer: string;
+            /** Answer Ref */
+            answer_ref: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** ChatVerdict */
+        ChatVerdict: {
+            /** Answer Ref */
+            answer_ref: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "go" | "no_go";
         };
         /** CommentCreate */
         CommentCreate: {
@@ -729,6 +791,7 @@ export interface components {
         };
         /** DecisionCreate */
         DecisionCreate: {
+            answered?: components["schemas"]["ChatAnswer"] | null;
             /** Client Key */
             client_key?: string | null;
             /**
@@ -1027,6 +1090,8 @@ export interface components {
         };
         /** ProjectQueue */
         ProjectQueue: {
+            /** Enabled */
+            enabled: boolean;
             /** Items */
             items: components["schemas"]["QueueItem"][];
             /** Max Active Sessions */
@@ -1992,6 +2057,57 @@ export interface operations {
             };
             /** @description forbidden (forbidden, user_only, superleader_only, project_forbidden) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_limits_taskboard_api_v1_specs_queue_limits_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutostartPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectQueue"];
+                };
+            };
+            /** @description forbidden (forbidden, user_only, superleader_only, project_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid request (invalid_request, unknown_project, project_archived, project_mismatch) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the orchestrator cannot validate the project (upstream_unavailable) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
