@@ -9,7 +9,7 @@ type S = components['schemas']
 export type SpecPatch = Partial<S['SpecPatch']> & { version: number }
 export type SpecCommentCreate = Partial<S['SpecCommentCreate']> & { body: string }
 
-export type SpecStatus = 'draft' | 'review' | 'approved' | 'archived'
+export type SpecStatus = 'draft' | 'review' | 'approved' | 'archived' | 'blocked'
 
 export type Actor = S['ActorRef']
 export type DocVersion = S['DocumentVersionListed']

@@ -34,6 +34,12 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('spec page', () => {
+  test('a blocked spec shows the blocked chip with the previous status and the counts', async () => {
+    api.getSpec.mockResolvedValue(full({ status: 'blocked', previous_status: 'approved', open_questions: 1, pending_approvals: 3 }))
+    mountSpecs('/specs/S-1')
+    expect(await screen.findByText('blocked (was approved: 1 open question, 3 pending approvals)')).toBeTruthy()
+  })
+
   test('tabs Documents, Plan and Gate; Documents is first and Plan and Gate mount only when picked', async () => {
     mountSpecs('/specs/S-1')
     await screen.findByText('Task plans')

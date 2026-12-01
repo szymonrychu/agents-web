@@ -941,7 +941,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "review" | "approved" | "archived";
+            status: "draft" | "review" | "approved" | "archived" | "blocked";
         };
         /** GateDecision */
         GateDecision: {
@@ -1200,8 +1200,23 @@ export interface components {
             name: string;
             /** Open Comments */
             open_comments: number;
+            /**
+             * Open Questions
+             * @description Open question decisions on the spec's tasks
+             */
+            open_questions: number;
+            /**
+             * Pending Approvals
+             * @description Open approval decisions on the spec's tasks
+             */
+            pending_approvals: number;
             /** Preset Id */
             preset_id: string | null;
+            /**
+             * Previous Status
+             * @description The status under a block (S-140): set exactly while `status` is blocked
+             */
+            previous_status: ("draft" | "review" | "approved") | null;
             /** Project */
             project: string;
             /** Starts */
@@ -1210,7 +1225,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "review" | "approved" | "archived";
+            status: "draft" | "review" | "approved" | "archived" | "blocked";
             /** Tasks */
             tasks: string[];
             /** Title */
@@ -1266,7 +1281,7 @@ export interface components {
             /** Project */
             project?: string | null;
             /** Status */
-            status?: ("draft" | "review" | "approved" | "archived") | null;
+            status?: ("draft" | "review" | "approved" | "archived" | "blocked") | null;
             /** Title */
             title?: string | null;
             /** Version */
@@ -1332,15 +1347,30 @@ export interface components {
             labels: string[];
             /** Name */
             name: string;
+            /**
+             * Open Questions
+             * @description Open question decisions on the spec's tasks
+             */
+            open_questions: number;
+            /**
+             * Pending Approvals
+             * @description Open approval decisions on the spec's tasks
+             */
+            pending_approvals: number;
             /** Preset Id */
             preset_id: string | null;
+            /**
+             * Previous Status
+             * @description The status under a block (S-140): set exactly while `status` is blocked
+             */
+            previous_status: ("draft" | "review" | "approved") | null;
             /** Project */
             project: string;
             /**
              * Status
              * @enum {string}
              */
-            status: "draft" | "review" | "approved" | "archived";
+            status: "draft" | "review" | "approved" | "archived" | "blocked";
             /** Title */
             title: string;
             /**
@@ -1827,9 +1857,10 @@ export interface operations {
         parameters: {
             query?: {
                 project?: string | null;
-                status?: ("draft" | "review" | "approved" | "archived") | null;
+                status?: ("draft" | "review" | "approved" | "archived" | "blocked") | null;
                 label?: string[] | null;
                 name?: string | null;
+                blocked?: boolean | null;
                 limit?: number;
                 cursor?: string | null;
             };

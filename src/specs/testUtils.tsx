@@ -25,7 +25,7 @@ export function mountSpecs(path: string) {
 }
 
 export const spec = (over: Partial<Spec> = {}): Spec => ({
-  key: 'S-1', project: 'default', name: 'task-plans', title: 'Task plans', status: 'draft', labels: [], assignee_session: null, assignee_slug: null,
+  key: 'S-1', project: 'default', name: 'task-plans', title: 'Task plans', status: 'draft', previous_status: null, open_questions: 0, pending_approvals: 0, labels: [], assignee_session: null, assignee_slug: null,
   created_by: { kind: 'agent', session: 's1', slug: 'agent-x' }, version: 2, created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z',
   url: '/specs/S-1', documents: [], tasks: [], open_comments: 0, preset_id: null, starts: [], ...over,
 })
