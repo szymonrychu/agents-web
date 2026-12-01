@@ -655,6 +655,21 @@ describe('session tabs resilience', () => {
     expect(views()).toEqual(['Chat'])
   })
 
+  test('a progress load error of one session does not make the next session read as gone', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    tasksApi.listTasks.mockRejectedValue(new Error('taskboard down'))
+    const router = mountRouter('/sessions/alpha')
+    await waitFor(() => expect(tasksApi.listTasks).toHaveBeenCalled())
+    let release: (v: unknown) => void = () => {}
+    tasksApi.listTasks.mockReturnValue(new Promise((r) => (release = r)))
+    await act(() => router.navigate('/sessions/beta/progress'))
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'beta' })
+    expect(where(router)).toBe('/sessions/beta/progress')
+    release({ items: [task({ key: 'T-2', status: 'in_progress', spec: 'S-2' })], next_cursor: null })
+    expect(await screen.findByRole('link', { name: /S-2 Tabs spec/ })).toBeTruthy()
+    expect(where(router)).toBe('/sessions/beta/progress')
+  })
+
   test('tabs are keyboard operable and linked to their panels', async () => {
     await configure(['orchestrator', 'taskboard'])
     working()
