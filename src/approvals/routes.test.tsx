@@ -44,16 +44,24 @@ test('/approvals/<id> shows that approval, found in the approvals list', async (
   expect(await screen.findByRole('heading', { name: 'D-2' })).toBeTruthy()
   expect(screen.getByText('Q2')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Task one' }).getAttribute('href')).toBe('/tasks/T-1')
-  for (const status of ['open', 'answered', 'withdrawn', 'expired']) expect(api.listApprovals).toHaveBeenCalledWith({ status, limit: 200 })
+  for (const status of ['open', 'closed']) expect(api.listApprovals).toHaveBeenCalledWith({ status, limit: 200 })
 })
 
 /** 200 open approvals (a full page) with ids from 1000 on. */
 const fullOpenPage = Array.from({ length: 200 }, (_, i) => ap(1000 + i))
 
 test('/approvals/<id> finds an approval beyond the first page of every status', async () => {
-  api.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'open' ? fullOpenPage : status === 'answered' ? [ap(7)] : [] }))
+  api.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'open' ? fullOpenPage : status === 'closed' ? [ap(7)] : [] }))
   at('/approvals/7')
   expect(await screen.findByText('Q7')).toBeTruthy()
+})
+
+test('/approvals/<id> shows a lapsed-open approval that only status=closed returns', async () => {
+  const lapsed = { ...ap(5), status: 'open' as const, expires_at: '2000-01-01T00:00:00Z' }
+  api.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'closed' ? [lapsed] : [] }))
+  at('/approvals/5')
+  expect(await screen.findByText('Q5')).toBeTruthy()
+  expect(screen.queryByTestId('not-found')).toBeNull()
 })
 
 test('/approvals/<id> missing from a full page is unknown, not not found', async () => {
