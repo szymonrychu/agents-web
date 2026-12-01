@@ -16,7 +16,7 @@ import { Markdown } from '../markdown/Markdown'
 import { Link as RouterLink } from 'react-router'
 import { FormError } from '../triggers'
 import { ApprovalCard } from '../approvals/ApprovalCard'
-import { answerDecision, type AnswerIn, type Decision } from './api'
+import { answerDecision, chatAnswerBadge, type AnswerIn, type Decision } from './api'
 import { taskPath } from './paths'
 
 export interface DecisionCardProps {
@@ -62,6 +62,7 @@ function QuestionCard({ taskKey, decision, onChanged }: DecisionCardProps) {
             : `Answer: ${answerText(decision)}`}
           {decision.note ? ` (${decision.note})` : ''}
         </Typography>
+        {chatAnswerBadge(decision) && <Chip size="small" label={chatAnswerBadge(decision)} sx={{ alignSelf: 'flex-start' }} />}
         {decision.status === 'withdrawn' && decision.superseded_by != null && (
           decision.superseded_by_task_key ? (
             <Link component={RouterLink} to={withProject(taskPath(decision.superseded_by_task_key))}>

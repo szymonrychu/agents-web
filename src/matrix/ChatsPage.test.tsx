@@ -178,6 +178,21 @@ describe('ChatsPage', () => {
     expect(api.setRoomSettings.mock.calls[2][1].overrides).toEqual({})
   })
 
+  test('room overrides: the questions select is sent in the overrides', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    api.setRoomSettings.mockImplementation(async (_id: string, body: { overrides?: Record<string, unknown> }) => detail({ ...rooms[0], overrides: body.overrides ?? null }))
+    mount()
+    await flush()
+    await user.click(screen.getByText('Alice DM'))
+    await flush()
+    const drawer = screen.getByRole('dialog')
+    await user.click(within(drawer).getByLabelText('Questions'))
+    await user.click(screen.getByRole('option', { name: 'chat' }))
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(api.setRoomSettings.mock.calls[0][1].overrides).toEqual({ questions: 'chat' })
+  })
+
   test('saves agents may start chats with the preset and trigger in one call', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     rooms[0] = { ...rooms[0], agents_may_initiate: true }

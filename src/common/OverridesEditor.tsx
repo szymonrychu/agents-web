@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
+import MenuItem from '@mui/material/MenuItem'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import TextField from '@mui/material/TextField'
@@ -20,6 +21,8 @@ export interface OverridesEditorProps {
   /** Backend refusals by top-level overrides key; `''` is one naming no field. */
   serverErrors?: Record<string, string> | null
   disabled?: boolean
+  /** Show the questions select (S-181); only the chat room overrides support it. */
+  showQuestions?: boolean
 }
 
 /** The raw specs of the presets a PresetSelect loaded, for the placeholders: pass `onLoaded` to the select, read `specOf`. */
@@ -36,7 +39,7 @@ const at = (spec: Record<string, unknown> | null | undefined, ...path: string[])
   return cur === undefined || cur === null || typeof cur === 'object' ? undefined : String(cur)
 }
 
-export function OverridesEditor({ value, presetSpec, onChange, serverErrors, disabled }: OverridesEditorProps) {
+export function OverridesEditor({ value, presetSpec, onChange, serverErrors, disabled, showQuestions }: OverridesEditorProps) {
   const [draft, setDraft] = useState<OverridesDraft>(() => draftFromOverrides(value))
   const errors = draftErrors(draft)
   // controlled by `value`: a value the editor did not emit itself (a load, a save's reply) replaces the draft
@@ -75,6 +78,17 @@ export function OverridesEditor({ value, presetSpec, onChange, serverErrors, dis
         {field('model', 'Model', ['model'], { server: 'model' })}
         {field('effort', 'Effort', ['effort'], { server: 'effort' })}
       </Box>
+      {showQuestions && (
+        <TextField
+          select size="small" label="Questions" value={draft.questions} disabled={disabled} onChange={(e) => set({ questions: e.target.value })}
+          error={Boolean(serverErrors?.questions)} slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true, renderValue: (v) => (v as string) || `${at(presetSpec, 'questions') ?? 'preset default'} (inherit)` } }}
+          helperText={serverErrors?.questions ?? 'chat: the session asks in its chat room and records answers on the task'} fullWidth
+        >
+          <MenuItem value="">inherit</MenuItem>
+          <MenuItem value="tasks">tasks</MenuItem>
+          <MenuItem value="chat">chat</MenuItem>
+        </TextField>
+      )}
       {field('startPrompt', 'Start prompt', ['start_prompt'], { server: 'start_prompt', multiline: true })}
       <FormControlLabel
         control={<Checkbox size="small" checked={draft.noStartPrompt} disabled={disabled} onChange={(e) => set(e.target.checked ? { noStartPrompt: true, startPrompt: '' } : { noStartPrompt: false })} />}

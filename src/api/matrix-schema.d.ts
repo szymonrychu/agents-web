@@ -543,7 +543,8 @@ export interface components {
          *
          *     Any other key is 422 `override_field_not_allowed`. A field left out or null inherits the
          *     preset; `start_prompt` replaces it (empty: no start message), `start_prompt_append` is joined
-         *     after it; `usage_quota` and `resources` replace the preset's object whole. The orchestrator
+         *     after it; `questions` picks where the session asks the user (S-181); `usage_quota` and
+         *     `resources` replace the preset's object whole. The orchestrator
          *     stays the authority on the values (ceilings, privileged presets): see the save-time check.
          */
         RoomOverrides: {
@@ -553,6 +554,8 @@ export interface components {
             max_replicas?: number | null;
             /** Model */
             model?: string | null;
+            /** Questions */
+            questions?: ("tasks" | "chat") | null;
             /** Replicas */
             replicas?: number | null;
             resources?: components["schemas"]["ResourcesOverride"] | null;

@@ -11,6 +11,8 @@ export interface Overrides {
   start_prompt_append?: string
   model?: string
   effort?: string
+  /** Where the session asks the user (S-181); only the room overrides editor shows it. */
+  questions?: 'tasks' | 'chat'
   usage_quota?: { five_hour_pct?: number; seven_day_pct?: number; seven_day_soft_pct?: number }
   resources?: { requests: Record<string, string>; limits: Record<string, string> }
 }
@@ -24,6 +26,7 @@ export interface OverridesDraft {
   startPromptAppend: string
   model: string
   effort: string
+  questions: string
   quotaFiveHour: string
   quotaSevenDay: string
   quotaSevenDaySoft: string
@@ -36,7 +39,7 @@ export interface OverridesDraft {
 export type DraftErrors = Partial<Record<keyof OverridesDraft, string>>
 
 export const EMPTY_DRAFT: OverridesDraft = {
-  replicas: '', maxReplicas: '', startPrompt: '', noStartPrompt: false, startPromptAppend: '', model: '', effort: '',
+  replicas: '', maxReplicas: '', startPrompt: '', noStartPrompt: false, startPromptAppend: '', model: '', effort: '', questions: '',
   quotaFiveHour: '', quotaSevenDay: '', quotaSevenDaySoft: '', cpuRequest: '', memRequest: '', cpuLimit: '', memLimit: '',
 }
 
@@ -56,7 +59,7 @@ export function draftFromOverrides(value: Overrides | null | undefined): Overrid
   return {
     replicas: text(v.replicas), maxReplicas: text(v.max_replicas),
     startPrompt: v.start_prompt ?? '', noStartPrompt: v.start_prompt === '', startPromptAppend: v.start_prompt_append ?? '',
-    model: v.model ?? '', effort: v.effort ?? '', ...quotaDraft(v.usage_quota), ...resourcesDraft(v.resources),
+    model: v.model ?? '', effort: v.effort ?? '', questions: v.questions ?? '', ...quotaDraft(v.usage_quota), ...resourcesDraft(v.resources),
   }
 }
 
@@ -78,6 +81,12 @@ export function draftErrors(d: OverridesDraft): DraftErrors {
   return Object.fromEntries(Object.entries(errors).filter(([, m]) => m !== undefined)) as DraftErrors
 }
 
+const quotaFromDraft = (d: OverridesDraft): NonNullable<Overrides['usage_quota']> => ({
+  ...(d.quotaFiveHour.trim() && { five_hour_pct: Number(d.quotaFiveHour) }),
+  ...(d.quotaSevenDay.trim() && { seven_day_pct: Number(d.quotaSevenDay) }),
+  ...(d.quotaSevenDaySoft.trim() && { seven_day_soft_pct: Number(d.quotaSevenDaySoft) }),
+})
+
 /** @param d the draft. @returns the request value with only the fields the user set, or null when nothing is set. */
 export function overridesFromDraft(d: OverridesDraft): Overrides | null {
   const out: Overrides = {}
@@ -89,11 +98,8 @@ export function overridesFromDraft(d: OverridesDraft): Overrides | null {
   if (d.startPromptAppend !== '') out.start_prompt_append = d.startPromptAppend
   if (str(d.model)) out.model = str(d.model)
   if (str(d.effort)) out.effort = str(d.effort)
-  const quota = {
-    ...(str(d.quotaFiveHour) && { five_hour_pct: Number(d.quotaFiveHour) }),
-    ...(str(d.quotaSevenDay) && { seven_day_pct: Number(d.quotaSevenDay) }),
-    ...(str(d.quotaSevenDaySoft) && { seven_day_soft_pct: Number(d.quotaSevenDaySoft) }),
-  }
+  if (d.questions === 'tasks' || d.questions === 'chat') out.questions = d.questions
+  const quota = quotaFromDraft(d)
   if (Object.keys(quota).length > 0) out.usage_quota = quota
   const requests = pairs(d.cpuRequest, d.memRequest)
   const limits = pairs(d.cpuLimit, d.memLimit)
@@ -128,7 +134,7 @@ export const sameOverrides = (a: Overrides | null | undefined, b: Overrides | nu
 
 const OVERRIDE_CODES = ['override_field_not_allowed', 'override_not_tighter', 'overrides_replicas_above_max']
 /** The top-level keys the editor shows an error for. */
-const RENDERED = ['replicas', 'max_replicas', 'start_prompt', 'start_prompt_append', 'model', 'effort', 'usage_quota', 'resources']
+const RENDERED = ['replicas', 'max_replicas', 'start_prompt', 'start_prompt_append', 'model', 'effort', 'questions', 'usage_quota', 'resources']
 
 /**
  * Backend refusals of overrides as field errors: the key is the top-level overrides key, `''` is a refusal naming no
