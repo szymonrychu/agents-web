@@ -11,7 +11,7 @@ export interface Overrides {
   start_prompt_append?: string
   model?: string
   effort?: string
-  /** Where the session asks the user (S-181); only the room overrides editor shows it. */
+  /** Where the session asks the user (S-181); the room create and manual create dialogs show it (RoomDrawer, NewSessionDialog). */
   questions?: 'tasks' | 'chat'
   usage_quota?: { five_hour_pct?: number; seven_day_pct?: number; seven_day_soft_pct?: number }
   resources?: { requests: Record<string, string>; limits: Record<string, string> }
