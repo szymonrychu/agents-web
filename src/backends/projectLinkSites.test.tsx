@@ -19,8 +19,6 @@ import { setViewport } from '../test/viewport'
 
 const approvals = vi.hoisted(() => ({ listApprovals: vi.fn() }))
 vi.mock('../approvals/api', async (orig) => ({ ...(await orig<typeof import('../approvals/api')>()), ...approvals }))
-const progress = vi.hoisted(() => ({ loadSpecProgress: vi.fn() }))
-vi.mock('../progress/specProgress', async (orig) => ({ ...(await orig<typeof import('../progress/specProgress')>()), ...progress }))
 const tasks = vi.hoisted(() => ({ getTask: vi.fn() }))
 vi.mock('../tasks/api', async (orig) => ({ ...(await orig<typeof import('../tasks/api')>()), ...tasks }))
 vi.mock('../tasks/useTaskStream', () => ({ useTaskStream: () => {} }))
@@ -36,16 +34,15 @@ const specProgress = {
 beforeEach(() => {
   setViewport(1440)
   approvals.listApprovals.mockImplementation(async ({ status }: { status?: string } = {}) => ({ items: status === 'open' ? [approval] : [] }))
-  progress.loadSpecProgress.mockResolvedValue(specProgress)
   tasks.getTask.mockRejectedValue(new ApiError(404, 'not_found', 'no task'))
 })
 afterEach(cleanup)
 
 // site, element, the link's accessible name, the path it must point at (before ?project=)
 const SITES: [string, ReactElement, string | RegExp, string][] = [
-  ['progress panel spec', <SpecProgressPanel sessionId="s1" />, 'S-1 Routes', '/specs/S-1'],
-  ['progress panel task', <SpecProgressPanel sessionId="s1" />, 'T-3 Side task', '/tasks/T-3'],
-  ['progress panel step', <SpecProgressPanel sessionId="s1" />, '1. Step one', '/tasks/T-4'],
+  ['progress panel spec', <SpecProgressPanel state={{ progress: specProgress, loaded: true, error: undefined }} />, 'S-1 Routes', '/specs/S-1'],
+  ['progress panel task', <SpecProgressPanel state={{ progress: specProgress, loaded: true, error: undefined }} />, 'T-3 Side task', '/tasks/T-3'],
+  ['progress panel step', <SpecProgressPanel state={{ progress: specProgress, loaded: true, error: undefined }} />, '1. Step one', '/tasks/T-4'],
   ['approval page Back', <ApprovalPage id={4} />, 'Back', '/approvals'],
   ['approval page task', <ApprovalPage id={4} />, 'Task two', '/tasks/T-2'],
   ['task not found Back', <TaskDetail taskKey="T-9" />, 'Back to tasks', '/tasks'],

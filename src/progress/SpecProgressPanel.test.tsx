@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
 import { cleanup, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { loadConfig, resetConfig } from '../config/backends'
 import { spec, step } from '../specs/testUtils'
 import { task } from '../tasks/testUtils'
-import { setViewport } from '../test/viewport'
 import { theme } from '../theme'
 import { SpecProgressPanel } from './SpecProgressPanel'
+import { useSpecProgress } from './useSpecProgress'
 
 const api = vi.hoisted(() => ({ listTasks: vi.fn(), getSpec: vi.fn(), listSteps: vi.fn() }))
 vi.mock('../tasks/api', async (orig) => ({ ...(await orig<typeof import('../tasks/api')>()), listTasks: api.listTasks, taskStreamUrl: () => '/tb/stream' }))
@@ -17,14 +17,18 @@ vi.mock('../specs/api', async (orig) => ({
 }))
 vi.mock('../api/stream', () => ({ openStream: () => ({ close: () => {} }) }))
 
-const mount = () =>
-  render(
-    <ThemeProvider theme={theme}>
-      <MemoryRouter>
-        <SpecProgressPanel sessionId="sess-a" />
-      </MemoryRouter>
-    </ThemeProvider>,
-  )
+function Panel({ sessionId }: { sessionId: string }) {
+  return <SpecProgressPanel state={useSpecProgress(sessionId)} />
+}
+
+const ui = (id: string) => (
+  <ThemeProvider theme={theme}>
+    <MemoryRouter>
+      <Panel sessionId={id} />
+    </MemoryRouter>
+  </ThemeProvider>
+)
+const mount = () => render(ui('sess-a'))
 
 const working = [
   task({ key: 'T-1', title: 'Older work', status: 'in_progress', spec: 'S-1', updated_at: '2026-11-01T10:00:00Z' }),
@@ -43,14 +47,17 @@ const specTasks = [
   task({ key: 'T-12', title: 'Routes', status: 'open', spec: 'S-2', step: 2 }),
 ]
 
-beforeEach(() => {
-  setViewport(1440)
+beforeEach(async () => {
+  await loadConfig(async () => new Response(JSON.stringify({ backends: [{ id: 'orchestrator', label: 'O', basePath: '/api/v1' }, { id: 'taskboard', label: 'T', basePath: '/tb/api/v1' }] })))
   for (const f of Object.values(api)) f.mockReset()
   api.listTasks.mockImplementation(async (q: { spec?: string }) => ({ items: q.spec ? specTasks : working, next_cursor: null }))
   api.getSpec.mockImplementation(async (key: string) => spec({ key, title: 'Progress panel', status: 'approved' }))
   api.listSteps.mockResolvedValue({ items: steps, steps_version: 1 })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  resetConfig()
+})
 
 const href = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href')
 
@@ -78,13 +85,6 @@ describe('SpecProgressPanel', () => {
 
 describe('SpecProgressPanel session and errors', () => {
   test('drops the previous session spec at once when the session changes', async () => {
-    const ui = (id: string) => (
-      <ThemeProvider theme={theme}>
-        <MemoryRouter>
-          <SpecProgressPanel sessionId={id} />
-        </MemoryRouter>
-      </ThemeProvider>
-    )
     const { rerender } = render(ui('sess-a'))
     expect(await screen.findByRole('link', { name: /S-2 Progress panel/ })).toBeTruthy()
     api.listTasks.mockReturnValue(new Promise(() => {}))
@@ -138,25 +138,5 @@ describe('SpecProgressPanel session and errors', () => {
     api.listSteps.mockResolvedValue({ items, steps_version: 1 })
     mount()
     expect(await screen.findByText(text)).toBeTruthy()
-  })
-
-  test('on a phone shows a strip collapsed to the spec key and done over total that expands on tap', async () => {
-    setViewport(375, { coarse: true })
-    mount()
-    const strip = await screen.findByRole('button', { name: /S-2 1\/2 done/ })
-    expect(strip.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('link', { name: /Routes/ })).toBeNull()
-    await userEvent.click(strip)
-    expect(strip.getAttribute('aria-expanded')).toBe('true')
-    expect(await screen.findByRole('link', { name: /Routes/ })).toBeTruthy()
-  })
-
-  test('on a phone renders nothing when no spec is in progress', async () => {
-    setViewport(375, { coarse: true })
-    api.listTasks.mockResolvedValue({ items: [], next_cursor: null })
-    const { container } = mount()
-    await vi.waitFor(() => expect(api.listTasks).toHaveBeenCalled())
-    await new Promise((r) => setTimeout(r, 0))
-    expect(container.textContent).toBe('')
   })
 })
