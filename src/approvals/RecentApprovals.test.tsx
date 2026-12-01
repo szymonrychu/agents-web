@@ -31,6 +31,7 @@ const mount = () =>
 test.each([
   ['chat', 'D-7: Go answered in chat (msg-9)', 'msg-9'],
   [null, 'D-7: Go -', null],
+  ['web', 'D-7: Go via web -', 'ref-1'],
 ])('recent approval answered_via %s renders the chat badge only for chat', async (via, text, ref) => {
   api.listApprovals.mockResolvedValue({ items: [closed({ answered_via: via, answer_ref: ref })], next_cursor: null })
   mount()
