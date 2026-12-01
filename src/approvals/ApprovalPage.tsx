@@ -15,10 +15,11 @@ type Lookup = { approval: Approval | undefined; complete: boolean }
 
 /** The taskboard's largest `GET /approvals` page; it has no cursor and no lookup by id. */
 const APPROVALS_MAX_LIMIT = 200
-const STATUSES = ['open', 'answered', 'withdrawn', 'expired'] as const
+/** `closed` is everything not open: answered, withdrawn, expired and lapsed-open (status open, expires_at past). */
+const STATUSES = ['open', 'closed'] as const
 
 /**
- * The approval `id`, looked up in the largest page of each status (four pages instead of one mixed page of 100).
+ * The approval `id`, looked up in the largest page of each status (two pages instead of one mixed page of 100).
  * `complete` is false when some page was full, so a miss may be an approval beyond what the taskboard lists, not a missing one.
  */
 async function findApproval(id: number): Promise<Lookup> {
