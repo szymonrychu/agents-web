@@ -12,8 +12,6 @@ import { emittedCssFor } from '../test/emittedCss'
 import { setViewport } from '../test/viewport'
 import { TopBar } from './TopBar'
 
-const api = vi.hoisted(() => ({ setSessionLabels: vi.fn() }))
-vi.mock('../api/client', async (orig) => ({ ...(await orig<typeof import('../api/client')>()), ...api }))
 const projects = vi.hoisted(() => ({ listProjects: vi.fn() }))
 vi.mock('../projects/api', () => projects)
 const proposals = vi.hoisted(() => ({ listProposals: vi.fn() }))
@@ -41,7 +39,7 @@ const session = (id: string, slug: string, state: SessionView['summary']['state'
 const SESSIONS = [session('c1', 'alpha', 'working', 40), session('c2', 'bravo', 'waiting', 90)]
 
 function setup(over: Partial<Parameters<typeof TopBar>[0]> = {}, path = '/') {
-  const props = { sessions: SESSIONS, selectedId: 'c2', onSelect: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn(), onInitScripts: vi.fn(), onPermissions: vi.fn(), onRestart: vi.fn(), onSessionUpdated: vi.fn(), settingsCategories: [], onOpenProposals: vi.fn(), attention: new Map(), onOpenDecisions: vi.fn(), ...over }
+  const props = { sessions: SESSIONS, selectedId: 'c2', onSelect: vi.fn(), onDiscard: vi.fn(), onDismiss: vi.fn(), onInitScripts: vi.fn(), onPermissions: vi.fn(), onLabels: vi.fn(), onRestart: vi.fn(), settingsCategories: [], onOpenProposals: vi.fn(), attention: new Map(), onOpenDecisions: vi.fn(), ...over }
   render(<MemoryRouter initialEntries={[path]}><ProjectProvider><ThemeProvider theme={theme}><TopBar {...props} /></ThemeProvider></ProjectProvider></MemoryRouter>)
   return props
 }
@@ -103,9 +101,9 @@ describe('TopBar', () => {
     const { onDiscard } = setup()
     fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
     const items = screen.getAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Init scripts', 'Permissions', 'Tasks', 'Restart', 'Discard'])
+    expect(items.map((i) => i.textContent)).toEqual(['Init scripts', 'Permissions', 'Labels', 'Tasks', 'Restart', 'Discard'])
     expect(screen.queryByText('Edit')).toBeNull()
-    fireEvent.click(items[4])
+    fireEvent.click(items[5])
     expect(onDiscard).toHaveBeenCalledWith(SESSIONS[0].session)
   })
 
@@ -133,8 +131,8 @@ describe('TopBar', () => {
     const { onOpenDecisions } = setup({ attention: new Map([['c1', { decisions: 2, tasks: [], prompt: true }]]) })
     fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
     const items = screen.getAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Init scripts', 'Permissions', 'Tasks', 'Decisions (2)', 'Restart', 'Discard'])
-    fireEvent.click(items[3])
+    expect(items.map((i) => i.textContent)).toEqual(['Init scripts', 'Permissions', 'Labels', 'Tasks', 'Decisions (2)', 'Restart', 'Discard'])
+    fireEvent.click(items[4])
     expect(onOpenDecisions).toHaveBeenCalledWith(SESSIONS[0].session)
   })
 
@@ -178,6 +176,13 @@ describe('TopBar', () => {
     expect(item.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(item)
     expect(onRestart).not.toHaveBeenCalled()
+  })
+
+  test('labels menu item calls onLabels', () => {
+    const { onLabels } = setup()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Labels' }))
+    expect(onLabels).toHaveBeenCalledWith(SESSIONS[0].session)
   })
 
   test('permissions menu item calls onPermissions', () => {
@@ -262,35 +267,6 @@ describe('TopBar', () => {
     prep.session.status = { phase: 'pending', message: 'init running', init: { state: 'running' } }
     setup({ sessions: [prep] })
     expect(within(screen.getByRole('tab')).getByRole('progressbar', { name: 'Preparing charlie' })).toBeTruthy()
-  })
-
-  test('session header shows labels and edits them via PATCH', async () => {
-    const labelled = session('c3', 'charlie', 'working', 10)
-    labelled.session = { ...labelled.session, labels: ['mine', 'ops'] } as SessionView
-    const updated = { ...labelled.session, labels: ['mine', 'ops', 'new-one'] } as SessionView
-    api.setSessionLabels.mockResolvedValue(updated)
-    const { onSessionUpdated } = setup({ sessions: [...SESSIONS, labelled], selectedId: 'c3' })
-    const header = screen.getByRole('banner')
-    expect(within(header).getByText('mine')).toBeTruthy()
-    expect(within(header).getByText('ops')).toBeTruthy()
-    await userEvent.type(within(header).getByRole('combobox', { name: 'Session labels' }), ' New-One {Enter}')
-    expect(api.setSessionLabels).toHaveBeenCalledWith('c3', ['mine', 'ops', 'new-one'])
-    await waitFor(() => expect(onSessionUpdated).toHaveBeenCalledWith(updated))
-  })
-
-  test('invalid label is rejected before the request', async () => {
-    setup({ selectedId: 'c1' })
-    await userEvent.type(screen.getByRole('combobox', { name: 'Session labels' }), 'bad label!{Enter}')
-    expect(api.setSessionLabels).not.toHaveBeenCalled()
-    expect(screen.getByText(/Invalid label "bad label!"/)).toBeTruthy()
-  })
-
-  test('a failed label save shows the error and keeps the labels', async () => {
-    api.setSessionLabels.mockRejectedValue(new Error('boom'))
-    const { onSessionUpdated } = setup({ selectedId: 'c1' })
-    await userEvent.type(screen.getByRole('combobox', { name: 'Session labels' }), 'x{Enter}')
-    expect(await screen.findByText('boom')).toBeTruthy()
-    expect(onSessionUpdated).not.toHaveBeenCalled()
   })
 
   test('proposals chip counts open and stale, opens the view, and is hidden at zero', async () => {

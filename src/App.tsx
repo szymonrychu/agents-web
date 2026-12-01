@@ -51,6 +51,7 @@ function Shell() {
   const { handlers, dialogs } = useShellDialogs({
     sessions: all.sessions,
     attention,
+    onSessionUpdated: update,
     schedulesPath: entries.find((e) => e.id === 'schedules')?.path,
   })
   const outlet: SessionsOutlet = { state: all, show, dismiss: onDismiss }
@@ -62,7 +63,6 @@ function Shell() {
         selectedId={current?.session.id ?? null}
         onSelect={show}
         onDismiss={onDismiss}
-        onSessionUpdated={update}
         attention={attention.bySession}
         settingsCategories={entries.map((e) => ({ id: e.id, label: e.label, onOpen: () => navigate(keepProject(e.path, location.search)) }))}
       />

@@ -449,6 +449,19 @@ describe('App', () => {
     expect(await screen.findByLabelText('Type the slug to confirm')).toBeTruthy()
   })
 
+  test('labels_menu_item_opens_the_dialog_and_it_closes_when_the_session_disappears', async () => {
+    mount('/sessions/alpha')
+    await waitFor(() => expect(tabs()).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Labels' }))
+    expect(await screen.findByRole('combobox', { name: 'Session labels' })).toBeTruthy()
+    emit('session_removed', { session_id: 'c1' })
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Session labels' })).toBeNull())
+    emit('session_status', { session: session('c1', 'alpha') })
+    await waitFor(() => expect(tabs()).toHaveLength(2))
+    expect(screen.queryByRole('combobox', { name: 'Session labels' })).toBeNull()
+  })
+
   test('restart_from_top_bar_confirms_and_posts', async () => {
     api.restartSession.mockResolvedValue({ command_ids: [1] })
     mount()
@@ -465,7 +478,7 @@ describe('App', () => {
     mount()
     await waitFor(() => expect(tabs()).toHaveLength(2))
     fireEvent.click(screen.getAllByRole('button', { name: 'Session actions' })[0])
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Init scripts', 'Permissions', 'Tasks', 'Restart', 'Discard'])
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Init scripts', 'Permissions', 'Labels', 'Tasks', 'Restart', 'Discard'])
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull()
     expect(screen.queryByRole('button', { name: /edit/i })).toBeNull()
   })

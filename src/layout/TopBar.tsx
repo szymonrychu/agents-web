@@ -28,7 +28,6 @@ import { sessionMarkState } from '../ribbon/sessionStatus'
 import { StateMark } from '../ribbon/stateMark'
 import type { SessionEntry } from '../ribbon/useSessions'
 import type { SessionView } from '../api/client'
-import { SessionLabels } from '../sessions/SessionLabels'
 import { TOKENS } from '../theme'
 import type { ProposalView } from '../proposals/api'
 import { useActiveProposals } from '../proposals/useActiveProposals'
@@ -48,13 +47,12 @@ export interface TopBarProps {
   onSelect: (id: string) => void
   onInitScripts: (session: SessionView) => void
   onPermissions: (session: SessionView) => void
+  onLabels: (session: SessionView) => void
   onDiscard: (session: SessionView) => void
   /** Asks to restart every agent pod of the session. */
   onRestart: (session: SessionView) => void
   /** Removes a discarded session's tab. */
   onDismiss: (id: string) => void
-  /** A session returned by a REST call (the label edit), to show before the stream catches up. */
-  onSessionUpdated: (session: SessionView) => void
   settingsCategories: SettingsCategory[]
   /**
    * Opens a proposal's review dialog (a new open revision, or the chip when exactly one waits) or, with
@@ -74,14 +72,13 @@ interface ActionsMenu {
   session: SessionView
 }
 
-export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermissions, onRestart, onDiscard, onDismiss, onSessionUpdated, settingsCategories, onOpenProposals, proposalsRefreshKey, attention, onOpenDecisions }: TopBarProps) {
+export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermissions, onLabels, onRestart, onDiscard, onDismiss, settingsCategories, onOpenProposals, proposalsRefreshKey, attention, onOpenDecisions }: TopBarProps) {
   const { proposals, count: proposalCount } = useActiveProposals(onOpenProposals, proposalsRefreshKey)
   const waiting = proposals.filter((p) => p.status === 'open' || p.status === 'stale')
   const [menuOpen, setMenuOpen] = useState(false)
   const [actions, setActions] = useState<ActionsMenu | null>(null)
   // MUI Tabs needs a value that matches a tab, or false when none is selected.
   const value = sessions.some((e) => e.session.id === selectedId) ? selectedId : false
-  const labelled = sessions.find((e) => e.session.id === selectedId && !e.discarded)
   const openDecisions = actions ? (attention.get(actions.session.id)?.decisions ?? 0) : 0
   const phone = useLayout() === 'phone'
   const withProject = useProjectPath()
@@ -195,6 +192,7 @@ export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermis
       <Menu anchorEl={actions?.anchor ?? null} open={actions !== null} onClose={() => setActions(null)}>
         <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onInitScripts(target) }}>Init scripts</MenuItem>
         <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onPermissions(target) }}>Permissions</MenuItem>
+        <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onLabels(target) }}>Labels</MenuItem>
         <MenuItem component={RouterLink} to={withProject(`/tasks?session=${encodeURIComponent(actions?.session.id ?? '')}`)} onClick={() => setActions(null)}>Tasks</MenuItem>
         {openDecisions > 0 && <MenuItem onClick={() => { const target = actions?.session; setActions(null); if (target) onOpenDecisions(target) }}>{`Decisions (${openDecisions})`}</MenuItem>}
         <MenuItem disabled={actions?.session.desired === 'deleting'} onClick={() => { const target = actions?.session; setActions(null); if (target) onRestart(target) }}>Restart</MenuItem>
@@ -202,11 +200,6 @@ export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermis
       </Menu>
       <SessionsMenu open={menuOpen} onClose={() => setMenuOpen(false)} sessions={sessions} selectedId={selectedId} onSelect={onSelect} settingsCategories={settingsCategories} header={phone ? <ProjectSelect /> : undefined} />
     </Box>
-    {labelled && (
-      <Box sx={{ px: 1, pb: 1 }}>
-        <SessionLabels key={labelled.session.id} session={labelled.session} onUpdated={onSessionUpdated} />
-      </Box>
-    )}
     </Box>
   )
 }
