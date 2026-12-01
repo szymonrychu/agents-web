@@ -17,7 +17,7 @@ const item = (id: number, position: number, over: Partial<QueueItem> = {}): Queu
   id, spec: `S-${id}`, title: `Title ${id}`, position, ordinal: id, hold_reason: null, created_at: new Date(Date.now() - 3 * 3600_000).toISOString(), ...over,
 })
 const queue = (over: Partial<ProjectQueue> = {}): ProjectQueue => ({
-  project: 'alpha', max_active_sessions: 2, max_usage_pct: 80, state: 'ready', items: [item(11, 1), item(12, 2), item(13, 3)], ...over,
+  project: 'alpha', max_active_sessions: 2, max_usage_pct: 80, enabled: true, state: 'ready', items: [item(11, 1), item(12, 2), item(13, 3)], ...over,
 })
 const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><SpecQueuePanel project="alpha" /></ThemeProvider></MemoryRouter>)
 const rows = () => within(screen.getByRole('table', { name: 'Spec queue' })).getAllByRole('row').slice(1)
@@ -55,6 +55,30 @@ describe('SpecQueuePanel', () => {
     api.listSpecQueue.mockResolvedValue([])
     mount()
     expect(await screen.findByText('autostart off - set limits')).toBeTruthy()
+  })
+
+  test('shows the off state with the limits kept when autostart is disabled', async () => {
+    api.listSpecQueue.mockResolvedValue([queue({ enabled: false, state: 'off' })])
+    mount()
+    expect(await screen.findByText('autostart off')).toBeTruthy()
+    expect((screen.getByRole('switch', { name: 'Autostart' }) as HTMLInputElement).checked).toBe(false)
+    await waitFor(() => expect((screen.getByLabelText('Max active sessions') as HTMLInputElement).value).toBe('2'))
+    expect((screen.getByLabelText('Max usage %') as HTMLInputElement).value).toBe('80')
+  })
+
+  test('toggle off sends enabled false with the limits unchanged', async () => {
+    mount()
+    const toggle = await screen.findByRole('switch', { name: 'Autostart' })
+    expect((toggle as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(toggle)
+    await waitFor(() => expect(api.putAutostart).toHaveBeenCalledWith('alpha', { max_active_sessions: 2, max_usage_pct: 80, enabled: false }))
+  })
+
+  test('toggle on sends enabled true with the limits unchanged', async () => {
+    api.listSpecQueue.mockResolvedValue([queue({ enabled: false, state: 'off' })])
+    mount()
+    await userEvent.click(await screen.findByRole('switch', { name: 'Autostart' }))
+    await waitFor(() => expect(api.putAutostart).toHaveBeenCalledWith('alpha', { max_active_sessions: 2, max_usage_pct: 80, enabled: true }))
   })
 
   test('shows usage unknown', async () => {

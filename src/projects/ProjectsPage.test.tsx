@@ -170,7 +170,7 @@ describe('ProjectsPage', () => {
     beforeEach(async () => {
       await loadConfig((async () => new Response(JSON.stringify({ backends: [{ id: 'orchestrator', label: 'O', basePath: '/api/v1' }, { id: 'taskboard', label: 'T', basePath: '/taskboard/api/v1' }] }))) as unknown as typeof fetch)
       queueApi.listSpecQueue.mockResolvedValue([
-        { project: 'alpha', max_active_sessions: 2, max_usage_pct: 80, state: 'ready', items: [
+        { project: 'alpha', max_active_sessions: 2, max_usage_pct: 80, enabled: true, state: 'ready', items: [
           { id: 1, spec: 'S-1', title: 'One', position: 1, ordinal: 1, hold_reason: null, created_at: '2026-11-14T10:00:00Z' },
           { id: 2, spec: 'S-2', title: 'Two', position: 2, ordinal: 2, hold_reason: null, created_at: '2026-11-14T10:00:00Z' },
         ] },

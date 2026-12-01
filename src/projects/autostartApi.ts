@@ -11,6 +11,8 @@ export type AutostartState = ProjectQueue['state']
 export interface AutostartLimits {
   max_active_sessions: number | null
   max_usage_pct: number | null
+  /** Omitted keeps the stored value; the limits are kept when it is false. */
+  enabled?: boolean
 }
 
 const id = encodeURIComponent
@@ -42,5 +44,5 @@ export const removeQueued = (startId: number) => req<void>('DELETE', `/specs/que
 
 export const getAutostart = (slug: string) => req<AutostartView>('GET', `/projects/${id(slug)}/autostart`)
 
-/** Both keys are sent; null unsets a limit. */
+/** Both limit keys are sent; null unsets a limit. `enabled` switches autostart on or off and keeps the limits. */
 export const putAutostart = (slug: string, body: AutostartLimits) => req<AutostartView>('PUT', `/projects/${id(slug)}/autostart`, body)
