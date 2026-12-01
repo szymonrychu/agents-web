@@ -5,6 +5,15 @@ import type { Decision } from '../tasks/api'
 
 export type Verdict = 'go' | 'no_go'
 export type ApprovalResult = 'answered' | 'already_answered' | 'expired' | 'withdrawn' | 'not_found'
+/** Display text of each answer result; also the verdict label of a closed approval. */
+export const RESULT_TEXT: Record<ApprovalResult, string> = {
+  answered: 'Answered',
+  already_answered: 'Already answered',
+  expired: 'Expired',
+  withdrawn: 'Withdrawn',
+  not_found: 'Not found',
+}
+
 export interface Approval extends Decision {
   task_key: string
   url: string

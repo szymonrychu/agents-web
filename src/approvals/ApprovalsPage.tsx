@@ -10,15 +10,7 @@ import { taskPath } from '../tasks/paths'
 import { ApprovalCard } from './ApprovalCard'
 import { approvalPath } from './paths'
 import { RecentApprovals } from './RecentApprovals'
-import { answerApprovals, listApprovals, type Approval, type ApprovalResult } from './api'
-
-const RESULT_TEXT: Record<ApprovalResult, string> = {
-  answered: 'Answered',
-  already_answered: 'Already answered',
-  expired: 'Expired',
-  withdrawn: 'Withdrawn',
-  not_found: 'Not found',
-}
+import { answerApprovals, listApprovals, RESULT_TEXT, type Approval, type ApprovalResult } from './api'
 
 const asker = (a: Approval) => a.asking_slug ?? a.asking_session
 

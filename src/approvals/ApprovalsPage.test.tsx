@@ -159,16 +159,24 @@ test('a double click on Load more appends the next page once', async () => {
 test('answering after Load more drops appended pages and shows page 1', async () => {
   api.answerApprovals.mockResolvedValue({ items: [{ id: 1, result: 'answered', task_key: 'T-1' }] })
   let firsts = 0
+  const releases: ((v: { items: Approval[]; next_cursor: string | null }) => void)[] = []
   api.listApprovals.mockImplementation(async (q: { status: string; cursor?: string }) => {
     if (q.status !== 'closed') return { items: openItems }
-    if (q.cursor) return { items: [closed(5)], next_cursor: null }
-    return firsts++ === 0 ? { items: [closed(7)], next_cursor: 'c1' } : { items: [closed(8)], next_cursor: 'c9' }
+    if (q.cursor) return { items: [closed(5)], next_cursor: 'c2' }
+    if (firsts++ === 0) return { items: [closed(7)], next_cursor: 'c1' }
+    return new Promise((res) => { releases.push(res) })
   })
   mount()
   await screen.findByText(/D-7:/)
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
   await screen.findByText(/D-5:/)
   fireEvent.click(screen.getByRole('button', { name: 'Go all (3)' }))
+  // while the new first page loads: cursor cleared at once, old items stay visible
+  await waitFor(() => expect(releases.length).toBeGreaterThan(0))
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+  expect(screen.getByText(/D-7:/)).toBeTruthy()
+  expect(screen.getByText(/D-5:/)).toBeTruthy()
+  releases.forEach((r) => r({ items: [closed(8)], next_cursor: 'c9' }))
   expect(await screen.findByText(/D-8:/)).toBeTruthy()
   expect(screen.queryByText(/D-5:/)).toBeNull()
   expect(screen.queryByText(/D-7:/)).toBeNull()
