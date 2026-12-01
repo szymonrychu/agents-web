@@ -135,3 +135,42 @@ test('answering reloads Recent from the first page', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Go all (3)' }))
   await waitFor(() => expect(closedCalls()).toBe(2))
 })
+
+test('a double click on Load more appends the next page once', async () => {
+  let release: (v: { items: Approval[]; next_cursor: string | null }) => void = () => {}
+  api.listApprovals.mockImplementation(async (q: { status: string; cursor?: string }) => {
+    if (q.status !== 'closed') return { items: openItems }
+    if (!q.cursor) return { items: [closed(7)], next_cursor: 'c1' }
+    return new Promise((res) => { release = res })
+  })
+  mount()
+  await screen.findByText(/D-7:/)
+  const btn = screen.getByRole('button', { name: 'Load more' })
+  fireEvent.click(btn)
+  fireEvent.click(btn)
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Load more' }) as HTMLButtonElement).disabled).toBe(true))
+  release({ items: [closed(6)], next_cursor: null })
+  expect(await screen.findByText(/D-6:/)).toBeTruthy()
+  expect(screen.getAllByText(/D-6:/).length).toBe(1)
+  const cursorCalls = api.listApprovals.mock.calls.filter(([q]) => q.cursor === 'c1')
+  expect(cursorCalls.length).toBe(1)
+})
+
+test('answering after Load more drops appended pages and shows page 1', async () => {
+  api.answerApprovals.mockResolvedValue({ items: [{ id: 1, result: 'answered', task_key: 'T-1' }] })
+  let firsts = 0
+  api.listApprovals.mockImplementation(async (q: { status: string; cursor?: string }) => {
+    if (q.status !== 'closed') return { items: openItems }
+    if (q.cursor) return { items: [closed(5)], next_cursor: null }
+    return firsts++ === 0 ? { items: [closed(7)], next_cursor: 'c1' } : { items: [closed(8)], next_cursor: 'c9' }
+  })
+  mount()
+  await screen.findByText(/D-7:/)
+  fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+  await screen.findByText(/D-5:/)
+  fireEvent.click(screen.getByRole('button', { name: 'Go all (3)' }))
+  expect(await screen.findByText(/D-8:/)).toBeTruthy()
+  expect(screen.queryByText(/D-5:/)).toBeNull()
+  expect(screen.queryByText(/D-7:/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy()
+})

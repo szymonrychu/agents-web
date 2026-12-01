@@ -59,7 +59,7 @@ export function ApprovalsPage() {
   }, [load])
 
   const [recentKey, setRecentKey] = useState(0)
-  const reload = async () => { await load(); setRecentKey((k) => k + 1) }
+  const reload = async () => { setRecentKey((k) => k + 1); await load() }
 
   const groups = useMemo(() => {
     const m = new Map<string, Approval[]>()

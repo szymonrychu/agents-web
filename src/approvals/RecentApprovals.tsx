@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
@@ -24,14 +24,31 @@ export function RecentApprovals({ reloadKey }: { reloadKey: number }) {
   const [cursor, setCursor] = useState<string | null>(null)
   const [error, setError] = useState<Error | null>(null)
 
+  const [loading, setLoading] = useState(false)
+  const token = useRef(0)
+
   const load = useCallback(async (after: string | null) => {
+    const mine = ++token.current
+    if (!after) {
+      setItems([])
+      setCursor(null)
+    }
+    setLoading(true)
     try {
       const r = await listApprovals({ status: 'closed', limit: PAGE, ...(after ? { cursor: after } : {}) })
-      setItems((prev) => (after ? [...prev, ...r.items] : r.items))
+      if (mine !== token.current) return
+      setItems((prev) => {
+        if (!after) return r.items
+        const seen = new Set(prev.map((a) => a.id))
+        return [...prev, ...r.items.filter((a) => !seen.has(a.id))]
+      })
       setCursor(r.next_cursor ?? null)
       setError(null)
     } catch (e) {
+      if (mine !== token.current) return
       setError(e instanceof Error ? e : new Error(String(e)))
+    } finally {
+      if (mine === token.current) setLoading(false)
     }
   }, [])
 
@@ -53,7 +70,7 @@ export function RecentApprovals({ reloadKey }: { reloadKey: number }) {
       ))}
       {cursor && (
         <Box>
-          <Button variant="outlined" onClick={() => void load(cursor)}>Load more</Button>
+          <Button variant="outlined" disabled={loading} onClick={() => void load(cursor)}>Load more</Button>
         </Box>
       )}
     </Box>
