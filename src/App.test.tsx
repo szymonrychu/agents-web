@@ -12,28 +12,35 @@ import { emittedCssFor } from './test/emittedCss'
 import { theme } from './theme'
 import { proposal } from './proposals/proposalFixture'
 import { HOOK_EVENTS_FIXTURE } from './hooks/testEvents'
+import { spec } from './specs/testUtils'
 import { decision, task } from './tasks/testUtils'
 import { setViewport } from './test/viewport'
 
 const api = vi.hoisted(() => ({ listSessions: vi.fn(), listAgents: vi.fn(), getMeta: vi.fn(), listPresets: vi.fn(), createSession: vi.fn(), deleteSession: vi.fn(), restartSession: vi.fn() }))
 const proposals = vi.hoisted(() => ({ listProposals: vi.fn(), getProposal: vi.fn(), reviewProposal: vi.fn() }))
-const stream = vi.hoisted(() => ({ opts: null as null | StreamOptions, taskOpts: null as null | StreamOptions, close: vi.fn() }))
+const stream = vi.hoisted(() => ({ opts: null as null | StreamOptions, taskOpts: null as null | StreamOptions, taskHandlers: [] as StreamOptions[], close: vi.fn() }))
 const tasksApi = vi.hoisted(() => ({ listTasks: vi.fn(), answerDecision: vi.fn() }))
+const specsApi = vi.hoisted(() => ({ getSpec: vi.fn(), listSteps: vi.fn() }))
 
 vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), ...api, statusStreamUrl: () => '/api/v1/stream' }))
 vi.mock('./proposals/api', () => proposals)
 vi.mock('./tasks/api', async (orig) => ({ ...(await orig<typeof import('./tasks/api')>()), ...tasksApi }))
+vi.mock('./specs/api', async (orig) => ({ ...(await orig<typeof import('./specs/api')>()), ...specsApi }))
 vi.mock('./api/stream', async (orig) => ({
   ...(await orig<typeof import('./api/stream')>()),
   openStream: (_url: string, opts: StreamOptions) => {
     // The chat view opens its own stream; keep the session status stream.
     if (opts.eventNames?.includes('session_status')) stream.opts = opts
-    if (opts.eventNames?.includes('task_changed')) stream.taskOpts = opts
+    if (opts.eventNames?.includes('task_changed')) {
+      // several views listen (attention, session tabs): an event reaches all of them
+      stream.taskHandlers.push(opts)
+      stream.taskOpts = { ...opts, onEvent: (data, meta) => stream.taskHandlers.forEach((h) => h.onEvent(data, meta)) }
+    }
     return { close: stream.close }
   },
 }))
 
-/** jsdom has no layout: the workspace's panel library needs observers and a box. */
+/** jsdom has no layout: MUI needs observers. */
 class NoopObserver {
   observe() {}
   unobserve() {}
@@ -86,7 +93,9 @@ function mountRouter(path: string) {
 }
 const where = (router: ReturnType<typeof mountRouter>) => router.state.location.pathname + router.state.location.search
 
-const tabs = () => screen.getAllByRole('tab')
+/** The session tabs of the top bar (not the Chat/Progress strip). */
+const tabs = () => within(screen.getByRole('tablist', { name: 'Sessions' })).getAllByRole('tab')
+const views = () => within(screen.getByRole('tablist', { name: 'Session views' })).getAllByRole('tab').map((t) => t.textContent)
 const selectedTab = () => tabs().find((t) => t.getAttribute('aria-selected') === 'true')
 
 beforeEach(() => {
@@ -95,6 +104,7 @@ beforeEach(() => {
   setViewport(1400)
   stream.opts = null
   stream.taskOpts = null
+  stream.taskHandlers = []
   api.listSessions.mockResolvedValue([session('c2', 'beta', { state: 'waiting', ready: 1, replicas: 1, context_pct_max: 10 }), session('c1', 'alpha')])
   api.listAgents.mockImplementation(async (id: string) => (id === 'c1' ? [agent('a0', 0), agent('a1', 1)] : []))
   api.getMeta.mockResolvedValue(meta())
@@ -291,7 +301,8 @@ describe('App', () => {
     mount('/sessions/alpha')
     // On a phone the session tabs give way to one current-session button (S-55 step 6).
     expect(await screen.findByRole('button', { name: 'Switch session, current alpha' })).toBeTruthy()
-    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByRole('tablist', { name: 'Sessions' })).toBeNull()
+    expect(views()).toEqual(['Chat'])
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
     expect(screen.queryByRole('complementary')).toBeNull()
@@ -518,17 +529,6 @@ describe('section routes', () => {
     expect(screen.queryByTestId('not-found')).toBeNull()
   })
 
-  test('the progress panel is mounted only when the taskboard backend is configured', async () => {
-    mount('/sessions/alpha')
-    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
-    expect(screen.queryByRole('button', { name: 'Minimize Progress' })).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Spec progress' })).toBeNull()
-    cleanup()
-    await loadConfig(async () => new Response(JSON.stringify({ backends: [{ id: 'orchestrator', label: 'O', basePath: '/api/v1' }, { id: 'taskboard', label: 'T', basePath: '/tb/api/v1' }] })))
-    mount('/sessions/alpha')
-    expect(await screen.findByRole('button', { name: 'Minimize Progress' })).toBeTruthy()
-  })
-
   test('a discarded tab opens the discarded view even when its slug now names a live session', async () => {
     const router = mountRouter('/sessions/beta')
     await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
@@ -560,6 +560,81 @@ describe('section routes', () => {
     await act(() => router.navigate(1))
     await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
     expect(within(screen.getByRole('main')).getByRole('heading', { name: 'beta' })).toBeTruthy()
+  })
+})
+
+describe('session tabs', () => {
+  const configure = (ids: string[]) =>
+    loadConfig(async () => new Response(JSON.stringify({ backends: ids.map((id) => ({ id, label: id, basePath: `/${id}/api/v1` })) })))
+  const inProgress = task({ key: 'T-2', status: 'in_progress', spec: 'S-2' })
+  const working = () => tasksApi.listTasks.mockResolvedValue({ items: [inProgress], next_cursor: null })
+  beforeEach(() => {
+    specsApi.getSpec.mockResolvedValue(spec({ key: 'S-2', title: 'Tabs spec' }))
+    specsApi.listSteps.mockResolvedValue({ items: [], steps_version: 1 })
+    tasksApi.listTasks.mockResolvedValue({ items: [], next_cursor: null })
+  })
+
+  test('without the taskboard backend the strip shows only Chat', async () => {
+    await configure(['orchestrator'])
+    mount('/sessions/alpha')
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    expect(views()).toEqual(['Chat'])
+    expect(tasksApi.listTasks).not.toHaveBeenCalled()
+  })
+
+  test('Progress is hidden without a spec in progress and present with one', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    mount('/sessions/alpha')
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    await waitFor(() => expect(tasksApi.listTasks).toHaveBeenCalled())
+    expect(views()).toEqual(['Chat'])
+    working()
+    act(() => stream.taskOpts!.onEvent({ key: 'T-2' }, { type: 'task_changed', id: '2' }))
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
+  })
+
+  test('the path /sessions/<slug>/progress selects Progress of that session', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    working()
+    const router = mountRouter('/sessions/alpha/progress')
+    expect(await screen.findByRole('link', { name: /S-2 Tabs spec/ })).toBeTruthy()
+    expect(within(screen.getByRole('tablist', { name: 'Session views' })).getByRole('tab', { selected: true }).textContent).toBe('Progress')
+    expect(screen.getByTestId('workspace').getAttribute('data-session')).toBe('c1')
+    expect(selectedTab()?.textContent).toContain('alpha')
+    fireEvent.click(within(screen.getByRole('tablist', { name: 'Session views' })).getByRole('tab', { name: 'Chat' }))
+    expect(where(router)).toBe('/sessions/alpha')
+  })
+
+  test('an unknown tab segment shows Chat', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    working()
+    mount('/sessions/alpha/nonsense')
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    expect(within(screen.getByRole('tablist', { name: 'Session views' })).getByRole('tab', { selected: true }).textContent).toBe('Chat')
+  })
+
+  test('when the spec goes away while Progress is selected the view falls back to Chat', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    working()
+    const router = mountRouter('/sessions/alpha/progress')
+    await screen.findByRole('link', { name: /S-2 Tabs spec/ })
+    tasksApi.listTasks.mockResolvedValue({ items: [], next_cursor: null })
+    act(() => stream.taskOpts!.onEvent({ key: 'T-2' }, { type: 'task_changed', id: '2' }))
+    await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
+    expect(views()).toEqual(['Chat'])
+  })
+
+  test('the composer draft survives a switch to Progress and back', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    working()
+    mount('/sessions/alpha')
+    const draft = await screen.findByPlaceholderText('Message the session')
+    fireEvent.change(draft, { target: { value: 'half typed' } })
+    const strip = () => within(screen.getByRole('tablist', { name: 'Session views' }))
+    fireEvent.click(await strip().findByRole('tab', { name: 'Progress' }))
+    await screen.findByRole('link', { name: /S-2 Tabs spec/ })
+    fireEvent.click(strip().getByRole('tab', { name: 'Chat' }))
+    expect((screen.getByPlaceholderText('Message the session') as HTMLTextAreaElement).value).toBe('half typed')
   })
 })
 

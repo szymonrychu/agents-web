@@ -1,24 +1,14 @@
-/** The session's spec progress beside the chat: spec, its tasks, plan steps with the current one, done over total. */
-import ExpandLess from '@mui/icons-material/ExpandLess'
-import ExpandMore from '@mui/icons-material/ExpandMore'
+/** The session's spec progress as a session tab: spec, its tasks, plan steps with the current one, done over total. */
 import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Collapse from '@mui/material/Collapse'
 import LinearProgress from '@mui/material/LinearProgress'
 import Typography from '@mui/material/Typography'
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import { ProjectLink } from '../backends/ProjectLink'
-import { useLayout } from '../layout/useLayout'
 import { specPath } from '../specs/paths'
 import { taskPath } from '../tasks/paths'
-import { useSpecStream } from '../specs/useSpecStream'
-import { useTaskStream } from '../tasks/useTaskStream'
-import { usePoll } from '../triggers/usePoll'
-import { currentStep, doneTotal, loadSpecProgress, type SpecProgress } from './specProgress'
-
-/** Progress poll cadence; the task and spec streams refresh in between. */
-const POLL_MS = 10_000
+import { currentStep, doneTotal, type SpecProgress } from './specProgress'
+import type { SpecProgressState } from './useSpecProgress'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -81,44 +71,17 @@ function ProgressDetails({ progress }: { progress: SpecProgress }) {
   )
 }
 
-function PhoneStrip({ progress, stale }: { progress: SpecProgress; stale?: string }) {
-  const [open, setOpen] = useState(false)
-  const { done, total } = doneTotal(progress)
-  return (
-    <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-      <Button fullWidth aria-expanded={open} onClick={() => setOpen(!open)} endIcon={open ? <ExpandLess /> : <ExpandMore />} sx={{ justifyContent: 'space-between' }}>
-        {`${progress.spec.key} ${done}/${total} done`}
-      </Button>
-      {stale && <Typography variant="caption" color="text.secondary" sx={{ px: 2 }}>{stale}</Typography>}
-      <Collapse in={open} unmountOnExit>
-        <ProgressDetails progress={progress} />
-      </Collapse>
-    </Box>
-  )
-}
-
 /**
- * The progress panel of one session. The spec is the one of the session's most recently updated in_progress task; without one
- * the desktop panel is greyed (so the layout does not jump) and the phone strip is not rendered.
- * @param sessionId - the session whose tasks (assigned, created or asked by it) are looked up on the taskboard.
+ * The progress panel of one session: its spec, tasks and plan steps. Without data (not loaded yet, or the spec went away) it is greyed.
+ * @param state - the session's polled progress from `useSpecProgress`.
  */
-export function SpecProgressPanel({ sessionId }: { sessionId: string }) {
-  // Keyed by session so one session's spec never shows under another while the next one loads.
-  return <SessionProgress key={sessionId} sessionId={sessionId} />
-}
-
-function SessionProgress({ sessionId }: { sessionId: string }) {
-  const phone = useLayout() === 'phone'
-  const { data, error, refresh } = usePoll(() => loadSpecProgress(sessionId), POLL_MS, [sessionId])
-  useTaskStream(() => void refresh())
-  useSpecStream(() => void refresh())
+export function SpecProgressPanel({ state: { progress, error } }: { state: SpecProgressState }) {
   const unavailable = error ? `Progress unavailable: ${error.message}` : undefined
-  if (phone) return data ? <PhoneStrip progress={data} stale={unavailable} /> : null
-  if (data) {
+  if (progress) {
     return (
       <>
         {unavailable && <Typography variant="caption" color="text.secondary" sx={{ px: 2 }}>{unavailable}</Typography>}
-        <ProgressDetails progress={data} />
+        <ProgressDetails progress={progress} />
       </>
     )
   }

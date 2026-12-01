@@ -2,13 +2,10 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useOutletContext, useParams } from 'react-router'
-import { ChatView } from '../chat/ChatView'
-import { isConfigured } from '../config/backends'
 import { NotFound } from '../layout/NotFound'
-import { Workspace } from '../layout/Workspace'
-import { SpecProgressPanel } from '../progress/SpecProgressPanel'
-import { sortedAgents, type SessionEntry, type SessionsState } from '../ribbon/useSessions'
+import type { SessionEntry, SessionsState } from '../ribbon/useSessions'
 import { SessionsPage } from './SessionsPage'
+import type { SessionTabsState } from './sessionTabs'
 
 /** What the layout route hands the session routes through its Outlet. */
 export interface SessionsOutlet {
@@ -17,6 +14,8 @@ export interface SessionsOutlet {
   /** Navigates (push) to the session's page. */
   show: (id: string) => void
   dismiss: (id: string) => void
+  /** The open live session's tabs; undefined when none is open. */
+  tabs: SessionTabsState | undefined
 }
 
 /** The session a `/sessions/<ref>` names: by id, else by slug, a live one before a discarded one of the same slug. */
@@ -34,7 +33,7 @@ export function SessionsIndex() {
 /** `/sessions/<slug or id>`: that session's workspace; not found once the sessions loaded without error and none matches (the shell shows a load error). */
 export function SessionRoute() {
   const { ref } = useParams()
-  const { state, dismiss } = useOutletContext<SessionsOutlet>()
+  const { state, dismiss, tabs } = useOutletContext<SessionsOutlet>()
   const entry = findSession(state.sessions, ref)
   if (!entry) return state.loaded && !state.error ? <NotFound /> : null
   if (entry.discarded) {
@@ -45,13 +44,16 @@ export function SessionRoute() {
       </Box>
     )
   }
+  if (!tabs) return null
+  const ctx = { entry, progress: tabs.progress }
   return (
-    <Box sx={{ flexGrow: 1, minHeight: 0 }}>
-      <Workspace
-        sessionId={entry.session.id}
-        progress={isConfigured('taskboard') ? <SpecProgressPanel sessionId={entry.session.id} /> : undefined}
-        chat={<ChatView session={entry.session} agents={sortedAgents(entry)} />}
-      />
+    <Box data-testid="workspace" data-session={entry.session.id} sx={{ flexGrow: 1, minHeight: 0 }}>
+      {/* Every present tab stays mounted (the composer draft survives a switch); only the selected one is shown. */}
+      {tabs.tabs.map((t) => (
+        <Box key={t.id} role="tabpanel" aria-label={t.label} hidden={t.id !== tabs.selected} sx={{ height: '100%', minHeight: 0, overflow: 'auto', display: t.id === tabs.selected ? 'block' : 'none' }}>
+          {t.render(ctx)}
+        </Box>
+      ))}
     </Box>
   )
 }

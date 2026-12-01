@@ -5,6 +5,7 @@ import { SessionExpiredBanner } from './api/SessionExpiredBanner'
 import { useProject } from './projects/ProjectContext'
 import { SessionRoute, SessionsIndex, findSession, type SessionsOutlet } from './sessions/SessionRoute'
 import { sessionPath } from './sessions/paths'
+import { SessionTabs, useSessionTabs } from './sessions/sessionTabs'
 import { TopBar } from './layout/TopBar'
 import { useShellDialogs } from './layout/useShellDialogs'
 import { NotFound } from './layout/NotFound'
@@ -36,7 +37,9 @@ function Shell() {
   const navigate = useNavigate()
   const location = useLocation()
   // The URL selects the session: `/sessions/<slug or id>`, whatever project is selected; other paths select no tab.
-  const current = findSession(all.sessions, useMatch('/sessions/:ref')?.params.ref)
+  const match = useMatch('/sessions/:ref/*')
+  const current = findSession(all.sessions, match?.params.ref)
+  const tabs = useSessionTabs(current && !current.discarded ? current : undefined, match?.params['*'])
   const entries = useMenuEntries()
   // A discarded entry is opened by id: its slug may since belong to a live session, which a slug path would show instead.
   const show = (id: string) => {
@@ -54,7 +57,7 @@ function Shell() {
     onSessionUpdated: update,
     schedulesPath: entries.find((e) => e.id === 'schedules')?.path,
   })
-  const outlet: SessionsOutlet = { state: all, show, dismiss: onDismiss }
+  const outlet: SessionsOutlet = { state: all, show, dismiss: onDismiss, tabs }
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0 }}>
       <TopBar
@@ -63,6 +66,7 @@ function Shell() {
         selectedId={current?.session.id ?? null}
         onSelect={show}
         onDismiss={onDismiss}
+        tabStrip={current && tabs ? <SessionTabs slug={current.session.slug} state={tabs} /> : undefined}
         attention={attention.bySession}
         settingsCategories={entries.map((e) => ({ id: e.id, label: e.label, onOpen: () => navigate(keepProject(e.path, location.search)) }))}
       />
@@ -94,7 +98,7 @@ export default function App() {
         <Route element={<Shell />}>
           <Route index element={<RedirectToSessions />} />
           <Route path="sessions" element={<SessionsIndex />} />
-          <Route path="sessions/:ref" element={<SessionRoute />} />
+          <Route path="sessions/:ref/*" element={<SessionRoute />} />
           <Route path="tasks/*" element={<TasksRoute />} />
           <Route path="specs/*" element={<SpecsRoute />} />
           <Route path="approvals/*" element={<ApprovalsRoute />} />

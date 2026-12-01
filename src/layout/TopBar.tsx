@@ -2,7 +2,7 @@
  * Top bar: hamburger menu, one tab per session (state mark, slug with its preset name, context gauge) and the plan usage gauges.
  * On a phone the tabs give way to one current-session button that opens the sessions drawer, and the buttons become icons.
  */
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import MenuIcon from '@mui/icons-material/Menu'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import CloseIcon from '@mui/icons-material/Close'
@@ -65,6 +65,8 @@ export interface TopBarProps {
   attention: Map<string, SessionAttention>
   /** Opens the preview of the open decisions a session asked. */
   onOpenDecisions: (session: SessionView) => void
+  /** The open session's tab strip, in its own row under the session tabs. */
+  tabStrip?: ReactNode
 }
 
 interface ActionsMenu {
@@ -72,7 +74,7 @@ interface ActionsMenu {
   session: SessionView
 }
 
-export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermissions, onLabels, onRestart, onDiscard, onDismiss, settingsCategories, onOpenProposals, proposalsRefreshKey, attention, onOpenDecisions }: TopBarProps) {
+export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermissions, onLabels, onRestart, onDiscard, onDismiss, settingsCategories, onOpenProposals, proposalsRefreshKey, attention, onOpenDecisions, tabStrip }: TopBarProps) {
   const { proposals, count: proposalCount } = useActiveProposals(onOpenProposals, proposalsRefreshKey)
   const waiting = proposals.filter((p) => p.status === 'open' || p.status === 'stale')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -200,6 +202,7 @@ export function TopBar({ sessions, selectedId, onSelect, onInitScripts, onPermis
       </Menu>
       <SessionsMenu open={menuOpen} onClose={() => setMenuOpen(false)} sessions={sessions} selectedId={selectedId} onSelect={onSelect} settingsCategories={settingsCategories} header={phone ? <ProjectSelect /> : undefined} />
     </Box>
+    {tabStrip ? <Box sx={{ px: 1 }}>{tabStrip}</Box> : null}
     </Box>
   )
 }
