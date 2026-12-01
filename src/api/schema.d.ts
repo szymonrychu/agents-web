@@ -5620,8 +5620,11 @@ export interface components {
          * @description The entrypoint-relevant fields a create may set over the preset's spec (S-128); every other
          *     field is the preset's fixed core (422 `override_field_not_allowed`). A field left out or null
          *     inherits. `start_prompt` replaces (empty: no start message), `start_prompt_append` is joined
-         *     after the resulting prompt with a blank line; `usage_quota` and `resources` replace the
-         *     preset's object whole.
+         *     after the resulting prompt with a blank line. `usage_quota` replaces the preset's object whole
+         *     (an empty one inherits; a final `seven_day_soft_pct` the default hard limit has overtaken is
+         *     dropped). `resources` sets per key only the cpu and memory entries
+         *     it gives and keeps the rest; a request above a limit it lowers is clamped down to that limit.
+         *     `questions` sets where the session asks the user (S-181, a chat room binding sets "chat").
          */
         SessionOverrides: {
             /** Effort */
@@ -5630,6 +5633,8 @@ export interface components {
             max_replicas?: number | null;
             /** Model */
             model?: string | null;
+            /** Questions */
+            questions?: ("tasks" | "chat") | null;
             /** Replicas */
             replicas?: number | null;
             resources?: components["schemas"]["ResourcesOverride"] | null;
@@ -5735,6 +5740,8 @@ export interface components {
             peers: boolean;
             /** Pvc Size */
             pvc_size?: string | null;
+            /** Questions */
+            questions?: ("tasks" | "chat") | null;
             /**
              * Replicas
              * @default 1
@@ -5826,6 +5833,8 @@ export interface components {
             peers: boolean;
             /** Pvc Size */
             pvc_size?: string | null;
+            /** Questions */
+            questions?: ("tasks" | "chat") | null;
             /**
              * Replicas
              * @default 1
@@ -8052,7 +8061,7 @@ export interface operations {
                     "application/json": components["schemas"]["WriteAck"];
                 };
             };
-            /** @description not_superleader: the caller is not a superleader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8421,7 +8430,7 @@ export interface operations {
                     "application/json": components["schemas"]["WriteAck"];
                 };
             };
-            /** @description not_superleader: the caller is not a superleader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9088,6 +9097,27 @@ export interface operations {
                     "application/json": components["schemas"]["WriteAck"];
                 };
             };
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval); override_not_tighter: an agent writer's overrides loosen the preset's usage_quota, resources or replica ceiling; privileged_target: an agent writer's overrides give a privileged preset another start prompt */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found: no preset has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description preset_migration_pending: the preset still carries the removed `backup` entries and the volume migration has not moved them yet; conflict: the preset changed or moved to another project meanwhile, or the slug is taken or could not be generated; session_limit: the session limit is reached; credential_expiring: the Claude credential is inside its refuse margin; usage_quota: a usage window is over the quota; usage_soft_quota: the weekly soft limit is reached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9096,6 +9126,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9432,7 +9469,7 @@ export interface operations {
                     "application/json": components["schemas"]["WriteAck"];
                 };
             };
-            /** @description not_superleader: the caller is not a superleader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9577,7 +9614,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_superleader: the caller is not a superleader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9673,7 +9710,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description not_superleader: the caller is not a superleader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9839,7 +9876,7 @@ export interface operations {
                     "application/json": components["schemas"]["ScaleResult"];
                 };
             };
-            /** @description not_superleader: the caller is not a superleader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
+            /** @description not_superleader: the caller is not a superleader; not_leader: the caller is a member pod, not its session's leader; not_manageable: the target is not superleader_manageable (needs the user's approval) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13359,6 +13396,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description ask_in_chat: a questions: chat session asked a decision or approval without answered */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description payload_too_large: the body exceeds 256 KiB */
             413: {
                 headers: {
@@ -14571,14 +14615,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description privileged_target, override_not_tighter: refused for an agent */
+            /** @description override_not_tighter: an agent writer's overrides loosen the preset's usage_quota, resources or replica ceiling; privileged_target: an agent writer's overrides give a privileged preset another start prompt */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description not_found: no such preset */
+            /** @description not_found: no preset has that id */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14592,7 +14636,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description override_field_not_allowed, overrides_replicas_above_max, invalid_request: the create would refuse these overrides */
+            /** @description override_field_not_allowed, overrides_replicas_above_max, overrides_static_replicas, invalid_request: the create would refuse these overrides */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14921,7 +14965,21 @@ export interface operations {
                     "application/json": components["schemas"]["SessionView"];
                 };
             };
-            /** @description preset_migration_pending: the preset still carries the removed `backup` entries and the volume migration has not moved them yet */
+            /** @description override_not_tighter: an agent or service writer's overrides loosen the preset's usage_quota, resources or replica ceiling; privileged_target: an agent writer's overrides give a privileged preset another start prompt */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found: no preset has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description preset_migration_pending: the preset still carries the removed `backup` entries and the volume migration has not moved them yet; conflict: the preset changed or moved to another project meanwhile, or the slug is taken or could not be generated; session_limit: the session limit is reached; credential_expiring: the Claude credential is inside its refuse margin; usage_quota: a usage window is over the quota; usage_soft_quota: the weekly soft limit is reached */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14936,6 +14994,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

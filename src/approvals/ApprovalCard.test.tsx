@@ -8,7 +8,6 @@ import { DecisionCard } from '../tasks/DecisionCard'
 import { decision } from '../tasks/testUtils'
 import type { Decision } from '../tasks/api'
 import { theme } from '../theme'
-import { ApprovalCard } from './ApprovalCard'
 
 const tasksApi = vi.hoisted(() => ({ answerDecision: vi.fn() }))
 vi.mock('../tasks/api', async (orig) => ({ ...(await orig<typeof import('../tasks/api')>()), ...tasksApi }))
@@ -26,7 +25,7 @@ function setup(d: Decision, onChanged = vi.fn()) {
   render(
     <ThemeProvider theme={theme}>
       <MemoryRouter>
-        <ApprovalCard taskKey="T-88" decision={d} onChanged={onChanged} />
+        <DecisionCard taskKey="T-88" decision={d} onChanged={onChanged} />
       </MemoryRouter>
     </ThemeProvider>,
   )
@@ -68,6 +67,19 @@ test('409 expired shows Expired and refetches', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Go' }))
   await screen.findByText('Expired')
   expect(onChanged).toHaveBeenCalled()
+})
+
+test.each([
+  ['approval', (o: Partial<Decision>) => approval(o)],
+  ['question', (o: Partial<Decision>) => decision({ kind: 'question', ...o })],
+])('a %s answered in chat shows the badge with the chat message id', (_k, make) => {
+  setup(make({ status: 'answered', answer: { choice: 0, label: 'Go' }, answered_via: 'chat', answer_ref: '$ev123' }))
+  expect(screen.getByText('answered in chat ($ev123)')).toBeTruthy()
+})
+
+test('an approval answered on the web has no chat badge', () => {
+  setup(approval({ status: 'answered', answer: { choice: 0, label: 'Go' }, answered_via: 'web' }))
+  expect(screen.queryByText(/answered in chat/)).toBeNull()
 })
 
 test('409 already_answered shows Already answered and refetches', async () => {

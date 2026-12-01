@@ -6,6 +6,7 @@ import { ProjectLink } from '../backends/ProjectLink'
 import { FormError } from '../triggers'
 import { taskPath } from '../tasks/paths'
 import { approvalPath } from './paths'
+import { chatAnswerBadge } from '../tasks/api'
 import { listApprovals, RESULT_TEXT, type Approval } from './api'
 
 const PAGE_SIZE = 20
@@ -14,7 +15,7 @@ const verdict = (a: Approval) =>
   a.status === 'answered' ? (a.answer?.label ?? RESULT_TEXT.answered) : a.status === 'withdrawn' ? RESULT_TEXT.withdrawn : RESULT_TEXT.expired
 
 const line = (a: Approval) => {
-  const via = a.answered_via ? ` via ${a.answered_via}` : ''
+  const via = chatAnswerBadge(a) ? ` ${chatAnswerBadge(a)}` : a.answered_via ? ` via ${a.answered_via}` : ''
   return `D-${a.id}: ${verdict(a)}${via} - ${new Date(a.answered_at ?? a.created_at).toLocaleString()}`
 }
 

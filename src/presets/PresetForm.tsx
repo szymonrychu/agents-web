@@ -235,7 +235,7 @@ function FormBody({ preset, copyOf, onClose, onSaved, onChanged }: Omit<PresetFo
       return { values: { ...s.values, [key]: value }, setKeys: setKey ? new Set(s.setKeys).add(setKey) : s.setKeys }
     })
   }
-  const text = (key: Exclude<keyof FormValues, 'peers' | 'static' | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile' | 'env' | 'anyMcpSources' | 'initScripts' | 'agentCommands' | 'compactInstructions' | 'systemAppend' | 'restartPrompt' | 'hooks' | 'plugins' | 'startPrompt'>, label: string, extra: { disabled?: boolean; multiline?: boolean; help?: string } = {}) => (
+  const text = (key: Exclude<keyof FormValues, 'peers' | 'static' | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile' | 'questions' | 'env' | 'anyMcpSources' | 'initScripts' | 'agentCommands' | 'compactInstructions' | 'systemAppend' | 'restartPrompt' | 'hooks' | 'plugins' | 'startPrompt'>, label: string, extra: { disabled?: boolean; multiline?: boolean; help?: string } = {}) => (
     <TextField
       size="small"
       label={label}
@@ -595,6 +595,14 @@ function FormBody({ preset, copyOf, onClose, onSaved, onChanged }: Omit<PresetFo
               <MenuItem value="work">work</MenuItem>
               <MenuItem value="chat">chat</MenuItem>
             </TextField>
+          </Box>
+          <Box>
+            <TextField select size="small" label="Questions" value={values.questions} onChange={(e) => set('questions', e.target.value)} fullWidth slotProps={{ select: { displayEmpty: true } }}>
+              <MenuItem value="">default</MenuItem>
+              <MenuItem value="tasks">tasks</MenuItem>
+              <MenuItem value="chat">chat</MenuItem>
+            </TextField>
+            <FormHelperText>chat: the session asks in its chat room and records answers on the task</FormHelperText>
           </Box>
           {text('compactIdle', 'Auto-compact idle seconds')}
           {template('compactInstructions', 'Auto-compact instructions', 'preset_text')}

@@ -21,6 +21,10 @@ export interface TodoItem {
   status: TodoStatus
   position: number
 }
+/** The badge text of a decision or approval the user answered in chat (S-181), else null. */
+export const chatAnswerBadge = (d: { answered_via: string | null; answer_ref: string | null }): string | null =>
+  d.answered_via === 'chat' ? `answered in chat (${d.answer_ref ?? ''})` : null
+
 export interface DecisionOption {
   label: string
   description?: string | null

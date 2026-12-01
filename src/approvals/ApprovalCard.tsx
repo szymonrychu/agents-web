@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
+import Chip from '@mui/material/Chip'
 import Button from '@mui/material/Button'
 import Link from '@mui/material/Link'
 import Paper from '@mui/material/Paper'
@@ -9,7 +10,7 @@ import Typography from '@mui/material/Typography'
 import { ApiError } from '../api/client'
 import { Markdown } from '../markdown/Markdown'
 import { FormError } from '../triggers'
-import { answerDecision, type Decision } from '../tasks/api'
+import { answerDecision, chatAnswerBadge, type Decision } from '../tasks/api'
 import { expiresIn } from './api'
 
 export interface ApprovalCardProps {
@@ -52,6 +53,7 @@ export function ApprovalCard({ taskKey, decision, onChanged }: ApprovalCardProps
     }
   }
 
+  const badge = chatAnswerBadge(decision)
   return (
     <Paper variant="outlined" sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Typography sx={{ fontWeight: 500 }}>{decision.question}</Typography>
@@ -69,6 +71,7 @@ export function ApprovalCard({ taskKey, decision, onChanged }: ApprovalCardProps
       )}
       {decision.context !== '' && <Markdown>{decision.context}</Markdown>}
       {!open && <Typography color="text.secondary">{closedText(decision)}</Typography>}
+      {badge && <Chip size="small" label={badge} sx={{ alignSelf: 'flex-start' }} />}
       {open && (
         <>
           {notice && <Alert severity="info">{notice}</Alert>}

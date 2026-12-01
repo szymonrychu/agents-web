@@ -190,7 +190,7 @@ function RoomPanel({ roomId, onChanged, onClose, onMissing }: { roomId: string; 
             <FormControlLabel control={<Switch checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} />} label="Anonymize names" />
             <Typography variant="caption" color="text.secondary">Senders are shown to the agent as user-&lt;hash&gt; / admin-&lt;hash&gt;.</Typography>
             <OverridesEditor
-              value={overrides.value} presetSpec={presets.specOf(preset || room.effective_preset_id)} serverErrors={overrides.errors} onChange={overrides.onChange}
+              showQuestions value={overrides.value} presetSpec={presets.specOf(preset || room.effective_preset_id)} serverErrors={overrides.errors} onChange={overrides.onChange}
             />
             <Button variant="contained" disabled={!overrides.valid} onClick={() => void save()} sx={{ alignSelf: 'flex-start' }}>Save</Button>
           </Box>

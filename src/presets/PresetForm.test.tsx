@@ -1355,6 +1355,17 @@ describe('PresetForm', () => {
     expect(api.updatePreset.mock.calls[0][1].spec).toEqual({ handoff_profile: 'work' })
   })
 
+  test('the questions select is saved in the preset spec', async () => {
+    api.updatePreset.mockResolvedValue(preset())
+    wrap(<PresetForm open preset={preset({ spec: {} as PresetView['spec'] })} {...noop} />)
+    await ready()
+    expect(screen.getByText(/the session asks in its chat room and records answers on the task/)).toBeTruthy()
+    await pick('Questions', 'chat')
+    await userEvent.click(button('Save'))
+    await waitFor(() => expect(api.updatePreset).toHaveBeenCalled())
+    expect(api.updatePreset.mock.calls[0][1].spec).toEqual({ questions: 'chat' })
+  })
+
   test('a copy keeps the source attachments', async () => {
     api.createPreset.mockResolvedValue(preset())
     wrap(<PresetForm open copyOf={preset({ spec: { volumes: [ATTACH] } as PresetView['spec'] })} {...noop} />)
