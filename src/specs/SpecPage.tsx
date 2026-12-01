@@ -11,6 +11,7 @@ import { Link as RouterLink } from 'react-router'
 import { ApiError } from '../api/client'
 import { ProjectLink } from '../backends/ProjectLink'
 import { useProjectPath } from '../backends/paths'
+import { SpecStatusChip } from './SpecStatusChip'
 import { LabelChips } from '../labels/LabelChips'
 import { TOKENS } from '../theme'
 import { getTask, type Task } from '../tasks/api'
@@ -115,7 +116,7 @@ export function SpecPage({ specKey }: { specKey: string }) {
         <Button component={RouterLink} to={withProject('/specs')}>All specs</Button>
         <Typography color="text.secondary">{spec.key}</Typography>
         <Typography component="h1" sx={{ fontSize: TOKENS.fontSizes.lg }}>{spec.title}</Typography>
-        <Chip size="small" label={spec.status} />
+        <SpecStatusChip status={spec.status} previousStatus={spec.previous_status} openQuestions={spec.open_questions} pendingApprovals={spec.pending_approvals} />
         <Chip size="small" variant="outlined" label={spec.project} />
         {(spec.open_comments ?? 0) > 0 && <Chip size="small" color="warning" label={`${spec.open_comments} open comments`} />}
       </Box>

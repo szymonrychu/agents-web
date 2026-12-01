@@ -7,6 +7,7 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { useSearchParams } from 'react-router'
+import { SpecStatusChip } from './SpecStatusChip'
 import { LabelChips } from '../labels/LabelChips'
 import { LabelEditor } from '../labels/LabelEditor'
 import { useProject } from '../projects/ProjectContext'
@@ -22,7 +23,7 @@ const COLUMNS = (addLabel: (label: string) => void): Column<SpecSummary>[] => [
   { key: 'key', label: 'Key', role: 'primary', render: (s) => <ProjectLink to={specPath(s.key)}>{s.key}</ProjectLink> },
   { key: 'name', label: 'Name', role: 'meta', render: (s) => s.name || '-' },
   { key: 'title', label: 'Title', role: 'secondary', render: (s) => s.title },
-  { key: 'status', label: 'Status', role: 'meta', render: (s) => <Chip size="small" label={s.status} /> },
+  { key: 'status', label: 'Status', role: 'meta', render: (s) => <SpecStatusChip status={s.status} previousStatus={s.previous_status} openQuestions={s.open_questions} pendingApprovals={s.pending_approvals} /> },
   { key: 'project', label: 'Project', role: 'meta', render: (s) => <Chip size="small" variant="outlined" label={s.project} /> },
   { key: 'labels', label: 'Labels', role: 'meta', render: (s) => (s.labels.length > 0 ? <LabelChips labels={s.labels} onClick={addLabel} /> : '-') },
 ]
@@ -34,6 +35,7 @@ const STATUSES: { value: Filter; label: string }[] = [
   { value: 'draft', label: 'Draft' },
   { value: 'review', label: 'Review' },
   { value: 'approved', label: 'Approved' },
+  { value: 'blocked', label: 'Blocked' },
   { value: 'archived', label: 'Archived' },
 ]
 

@@ -41,6 +41,21 @@ describe('specs list', () => {
     expect(within(row).getByText('infra')).toBeTruthy()
   })
 
+  test('a blocked spec shows its previous status and the open question and approval counts', async () => {
+    api.listSpecs.mockResolvedValue({ items: [spec({ status: 'blocked', previous_status: 'review', open_questions: 2, pending_approvals: 1 })], next_cursor: null })
+    mountSpecs('/specs')
+    const row = (await screen.findByText('Task plans')).closest('tr') as HTMLElement
+    expect(within(row).getByText('blocked (was review: 2 open questions, 1 pending approval)')).toBeTruthy()
+  })
+
+  test('the status filter offers Blocked and queries it', async () => {
+    mountSpecs('/specs')
+    await screen.findByText('Task plans')
+    await userEvent.click(screen.getByRole('button', { name: 'Blocked' }))
+    expect(loc()).toBe('/specs?status=blocked')
+    await waitFor(() => expect(lastCall()).toMatchObject({ status: 'blocked' }))
+  })
+
   test('list is filtered by the selected project', async () => {
     ctx.project = 'infra'
     mountSpecs('/specs')

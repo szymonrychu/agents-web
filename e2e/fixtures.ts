@@ -250,7 +250,7 @@ const tasks = [task('T-1', 'Fix the phone layout', ['ui']), task('T-2', 'A-very-
 
 const spec = (key: string, name: string, title: string): Taskboard['schemas']['SpecSummary'] => ({
   assignee_session: null, assignee_slug: null, created_at: T0, created_by: null, key, labels: ['ui'], name, preset_id: null, project: 'default',
-  status: 'draft', title, updated_at: T1, url: `https://example.org/specs/${key}`, version: 1,
+  status: 'draft', previous_status: null, open_questions: 0, pending_approvals: 0, title, updated_at: T1, url: `https://example.org/specs/${key}`, version: 1,
 })
 const specs = [spec('S-1', 'phone-layout', 'Phone layout'), spec('S-2', 'a-very-long-spec-name-without-spaces-0123456789', 'A very long spec title that wraps')]
 
@@ -274,7 +274,7 @@ const approvals = [approval(1, 'Ship the phone layout?'), approval(2, 'Ship the 
 
 const specDetail = (s: Taskboard['schemas']['SpecSummary']): Taskboard['schemas']['SpecDetail'] => ({
   assignee_session: null, assignee_slug: null, created_at: s.created_at, created_by: null, documents: [], key: s.key, labels: s.labels,
-  name: s.name, open_comments: 0, preset_id: null, project: s.project, starts: [], status: s.status, tasks: [], title: s.title,
+  name: s.name, open_comments: 0, open_questions: 0, pending_approvals: 0, previous_status: null, preset_id: null, project: s.project, starts: [], status: s.status, tasks: [], title: s.title,
   updated_at: s.updated_at, url: s.url, version: s.version,
 })
 
