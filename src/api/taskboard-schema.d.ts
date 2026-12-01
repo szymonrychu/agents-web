@@ -941,7 +941,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "review" | "approved" | "archived" | "blocked";
+            status: "draft" | "review" | "approved" | "in_progress" | "archived" | "blocked";
         };
         /** GateDecision */
         GateDecision: {
@@ -1216,7 +1216,7 @@ export interface components {
              * Previous Status
              * @description The status under a block (S-140): set exactly while `status` is blocked
              */
-            previous_status: ("draft" | "review" | "approved") | null;
+            previous_status: ("draft" | "review" | "approved" | "in_progress") | null;
             /** Project */
             project: string;
             /** Starts */
@@ -1225,7 +1225,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "review" | "approved" | "archived" | "blocked";
+            status: "draft" | "review" | "approved" | "in_progress" | "archived" | "blocked";
             /** Tasks */
             tasks: string[];
             /** Title */
@@ -1281,7 +1281,7 @@ export interface components {
             /** Project */
             project?: string | null;
             /** Status */
-            status?: ("draft" | "review" | "approved" | "archived" | "blocked") | null;
+            status?: ("draft" | "review" | "approved" | "in_progress" | "archived" | "blocked") | null;
             /** Title */
             title?: string | null;
             /** Version */
@@ -1363,14 +1363,14 @@ export interface components {
              * Previous Status
              * @description The status under a block (S-140): set exactly while `status` is blocked
              */
-            previous_status: ("draft" | "review" | "approved") | null;
+            previous_status: ("draft" | "review" | "approved" | "in_progress") | null;
             /** Project */
             project: string;
             /**
              * Status
              * @enum {string}
              */
-            status: "draft" | "review" | "approved" | "archived" | "blocked";
+            status: "draft" | "review" | "approved" | "in_progress" | "archived" | "blocked";
             /** Title */
             title: string;
             /**
@@ -1858,7 +1858,8 @@ export interface operations {
         parameters: {
             query?: {
                 project?: string | null;
-                status?: ("draft" | "review" | "approved" | "archived" | "blocked") | null;
+                /** @description Filter on the stored status. A blocked spec matches only status=blocked or blocked=true, not its underlying status; that status is kept in previous_status. */
+                status?: ("draft" | "review" | "approved" | "in_progress" | "archived" | "blocked") | null;
                 label?: string[] | null;
                 name?: string | null;
                 blocked?: boolean | null;
@@ -1949,7 +1950,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid request (invalid_request, unknown_project, project_archived, project_mismatch) */
+            /** @description invalid request (invalid_request, unknown_project, project_archived, spec_documents_missing: a new spec lacks research.md or research/<topic>.md, plan.md or a mermaid block in plan.md; the error carries missing, a list of research.md, plan.md, plan.md#mermaid) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3430,7 +3431,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description invalid request (invalid_request, unknown_project, project_archived, project_mismatch) */
+            /** @description invalid request (invalid_request, unknown_project, project_archived, project_mismatch, spec_required: a kind=task create without a spec) */
             422: {
                 headers: {
                     [name: string]: unknown;

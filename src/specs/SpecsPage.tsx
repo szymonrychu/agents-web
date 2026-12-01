@@ -35,6 +35,7 @@ const STATUSES: { value: Filter; label: string }[] = [
   { value: 'draft', label: 'Draft' },
   { value: 'review', label: 'Review' },
   { value: 'approved', label: 'Approved' },
+  { value: 'in_progress', label: 'In progress' },
   { value: 'blocked', label: 'Blocked' },
   { value: 'archived', label: 'Archived' },
 ]

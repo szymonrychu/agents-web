@@ -127,7 +127,7 @@ export function SpecPage({ specKey }: { specKey: string }) {
       {stale && <Alert severity="warning">The spec changed since you opened it; it was reloaded, try again.</Alert>}
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
         {(spec.status === 'draft' || spec.status === 'review') && <Button variant="contained" onClick={() => void setStatus('approved')}>Approve</Button>}
-        {(spec.status === 'review' || spec.status === 'approved') && changes === null && <Button onClick={() => setChanges('')}>Request changes</Button>}
+        {(spec.status === 'review' || spec.status === 'approved' || spec.status === 'in_progress') && changes === null && <Button onClick={() => setChanges('')}>Request changes</Button>}
         {spec.status !== 'archived' && <Button onClick={() => void setStatus('archived')}>Archive</Button>}
       </Box>
       {changes !== null && (

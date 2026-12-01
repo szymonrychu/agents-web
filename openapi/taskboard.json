@@ -1065,6 +1065,7 @@
               "draft",
               "review",
               "approved",
+              "in_progress",
               "archived",
               "blocked"
             ],
@@ -1891,7 +1892,8 @@
                 "enum": [
                   "draft",
                   "review",
-                  "approved"
+                  "approved",
+                  "in_progress"
                 ],
                 "type": "string"
               },
@@ -1918,6 +1920,7 @@
               "draft",
               "review",
               "approved",
+              "in_progress",
               "archived",
               "blocked"
             ],
@@ -2117,6 +2120,7 @@
                   "draft",
                   "review",
                   "approved",
+                  "in_progress",
                   "archived",
                   "blocked"
                 ],
@@ -2365,7 +2369,8 @@
                 "enum": [
                   "draft",
                   "review",
-                  "approved"
+                  "approved",
+                  "in_progress"
                 ],
                 "type": "string"
               },
@@ -2385,6 +2390,7 @@
               "draft",
               "review",
               "approved",
+              "in_progress",
               "archived",
               "blocked"
             ],
@@ -3565,6 +3571,7 @@
             }
           },
           {
+            "description": "Filter on the stored status. A blocked spec matches only status=blocked or blocked=true, not its underlying status; that status is kept in previous_status.",
             "in": "query",
             "name": "status",
             "required": false,
@@ -3575,6 +3582,7 @@
                     "draft",
                     "review",
                     "approved",
+                    "in_progress",
                     "archived",
                     "blocked"
                   ],
@@ -3584,6 +3592,7 @@
                   "type": "null"
                 }
               ],
+              "description": "Filter on the stored status. A blocked spec matches only status=blocked or blocked=true, not its underlying status; that status is kept in previous_status.",
               "title": "Status"
             }
           },
@@ -3762,7 +3771,7 @@
                 }
               }
             },
-            "description": "invalid request (invalid_request, unknown_project, project_archived, project_mismatch)"
+            "description": "invalid request (invalid_request, unknown_project, project_archived, spec_documents_missing: a new spec lacks research.md or research/<topic>.md, plan.md or a mermaid block in plan.md; the error carries missing, a list of research.md, plan.md, plan.md#mermaid)"
           },
           "503": {
             "content": {
@@ -5878,7 +5887,7 @@
                 }
               }
             },
-            "description": "invalid request (invalid_request, unknown_project, project_archived, project_mismatch)"
+            "description": "invalid request (invalid_request, unknown_project, project_archived, project_mismatch, spec_required: a kind=task create without a spec)"
           },
           "503": {
             "content": {
