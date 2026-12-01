@@ -96,7 +96,7 @@ function DialogBody({ onClose, onCreated }: Omit<NewSessionDialogProps, 'open'>)
             fullWidth
           />
           <OverridesEditor
-            value={null} presetSpec={presets.find((p) => p.id === presetId)?.spec}
+            showQuestions value={null} presetSpec={presets.find((p) => p.id === presetId)?.spec}
             onChange={overrides.onChange} serverErrors={overrides.errors}
           />
         </Box>

@@ -138,6 +138,18 @@ describe('NewSessionDialog', () => {
     expect(create().disabled).toBe(true)
   })
 
+  test('questions chosen in the dialog is sent in the create body overrides', async () => {
+    api.createSession.mockResolvedValue(created)
+    const onCreated = vi.fn()
+    wrap(<NewSessionDialog open onClose={vi.fn()} onCreated={onCreated} />)
+    await waitFor(() => expect(presetSelect().textContent).toBe('Default'))
+    await userEvent.click(screen.getByLabelText('Questions'))
+    await userEvent.click(screen.getByRole('option', { name: 'chat' }))
+    await userEvent.click(create())
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
+    expect(api.createSession).toHaveBeenLastCalledWith({ preset_id: 'p-def', project: 'default', overrides: { questions: 'chat' } })
+  })
+
   test('manual overrides go in the request body only when set, with the preset value as placeholder', async () => {
     api.listPresets.mockResolvedValue([{ ...preset('p-def', 'Default', true), spec: { model: 'opus' } }])
     api.createSession.mockResolvedValue(created)

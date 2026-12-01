@@ -21,7 +21,7 @@ export interface OverridesEditorProps {
   /** Backend refusals by top-level overrides key; `''` is one naming no field. */
   serverErrors?: Record<string, string> | null
   disabled?: boolean
-  /** Show the questions select (S-181); only the chat room overrides support it. */
+  /** Show the questions select (S-181); chat room and manual session create only. */
   showQuestions?: boolean
 }
 
