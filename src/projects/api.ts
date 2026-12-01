@@ -22,7 +22,7 @@ export interface ProjectSummary {
   project: string
   open_tasks: number
   waiting_decisions: number
-  specs?: { draft?: number; review?: number; approved?: number }
+  specs?: { draft?: number; review?: number; approved?: number; in_progress?: number }
 }
 /** Empty when the taskboard backend is not configured. */
 export const projectsSummary = (): Promise<ProjectSummary[]> =>

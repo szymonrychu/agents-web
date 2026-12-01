@@ -48,6 +48,13 @@ describe('specs list', () => {
     expect(within(row).getByText('blocked (was review: 2 open questions, 1 pending approval)')).toBeTruthy()
   })
 
+  test('the status filter offers In progress and queries it', async () => {
+    mountSpecs('/specs')
+    await userEvent.click(await screen.findByRole('button', { name: 'In progress' }))
+    expect(loc()).toBe('/specs?status=in_progress')
+    await waitFor(() => expect(lastCall()).toMatchObject({ status: 'in_progress' }))
+  })
+
   test('the status filter offers Blocked and queries it', async () => {
     mountSpecs('/specs')
     await screen.findByText('Task plans')

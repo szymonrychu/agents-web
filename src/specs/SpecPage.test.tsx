@@ -85,6 +85,20 @@ describe('spec page', () => {
     expect(api.patchSpec).toHaveBeenCalledWith('S-1', { version: 2, status: 'archived' })
   })
 
+  test('a blocked spec reads was in_progress', async () => {
+    api.getSpec.mockResolvedValue(full({ status: 'blocked', previous_status: 'in_progress', open_questions: 1, pending_approvals: 0 }))
+    mountSpecs('/specs/S-1')
+    expect(await screen.findByText('blocked (was in_progress: 1 open question, 0 pending approvals)')).toBeTruthy()
+  })
+
+  test('an in_progress spec shows Request changes and no Approve', async () => {
+    api.getSpec.mockResolvedValue(full({ status: 'in_progress' }))
+    mountSpecs('/specs/S-1')
+    expect(await screen.findByText('in_progress')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Request changes' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  })
+
   test('Request changes posts a comment then sets draft', async () => {
     mountSpecs('/specs/S-1')
     await userEvent.click(await screen.findByRole('button', { name: 'Request changes' }))
