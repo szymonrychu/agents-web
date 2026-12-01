@@ -328,7 +328,12 @@ export const routes: Fixture[] = [
   get(`${BASES.taskboard}/specs`, { items: specs, next_cursor: null }),
   // Only the known keys answer: any other key falls through to the mock's 404, the unknown-spec case.
   get(/^\/taskboard\/api\/v1\/specs\/S-[12]$/, (url) => specDetail(specs.find((x) => x.key === url.pathname.split('/')[5]) ?? specs[0]!)),
-  get(`${BASES.taskboard}/approvals`, { items: approvals }),
+  // Honours the status filter like the real taskboard: open means open, closed means everything else (none here).
+  get(`${BASES.taskboard}/approvals`, (url) => {
+    const status = url.searchParams.get('status')
+    const items = status === 'closed' ? approvals.filter((a) => a.status !== 'open') : status === 'open' || !status ? approvals.filter((a) => a.status === 'open') : approvals
+    return { items, next_cursor: null }
+  }),
   get(`${BASES.taskboard}/specs/queue`, specQueue),
   get(`${BASES.taskboard}/projects/summary`, projectSummary),
 ]
