@@ -1,5 +1,5 @@
 /** Session labels editor: the chips are the editor, every change is saved with PATCH /sessions/{id}/labels. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
@@ -20,11 +20,19 @@ export interface SessionLabelsDialogProps {
 
 export function SessionLabelsDialog({ session, onUpdated, onClose }: SessionLabelsDialogProps) {
   const [error, setError] = useState<string | null>(null)
-  async function save(labels: string[]) {
+  // the editor value: saves build on it, so edits made while a save is in flight are not lost
+  const [labels, setLabels] = useState(session.labels ?? [])
+  const latest = useRef(0)
+  async function save(next: string[]) {
+    const request = ++latest.current
+    setLabels(next)
     setError(null)
     try {
-      onUpdated(await setSessionLabels(session.id, labels))
+      const saved = await setSessionLabels(session.id, next)
+      if (request === latest.current) onUpdated(saved)
     } catch (e) {
+      if (request !== latest.current) return
+      setLabels(session.labels ?? [])
       setError(e instanceof Error ? e.message : String(e))
     }
   }
@@ -32,7 +40,7 @@ export function SessionLabelsDialog({ session, onUpdated, onClose }: SessionLabe
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>Labels - {session.slug}</DialogTitle>
       <DialogContent sx={{ pt: 1 }}>
-        <LabelEditor label="Session labels" value={session.labels ?? []} onChange={(labels) => void save(labels)} />
+        <LabelEditor label="Session labels" value={labels} onChange={(labels) => void save(labels)} />
         {error && <FormHelperText error>{error}</FormHelperText>}
       </DialogContent>
       <DialogActions>

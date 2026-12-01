@@ -23,6 +23,14 @@ export interface ShellDialogsDeps {
   schedulesPath?: string
 }
 
+/** The session whose labels dialog is open; its id is dropped when the session goes missing or is discarded, so it cannot reopen later. */
+function useLabelsDialog(sessions: Record<string, SessionEntry>) {
+  const [id, setId] = useState<string | null>(null)
+  const entry = id === null ? undefined : sessions[id]
+  if (id !== null && (!entry || entry.discarded)) setId(null)
+  return [entry, setId] as const
+}
+
 /** The shell's modal dialogs: their open state, the handlers the top bar calls, and the dialogs to render. */
 export function useShellDialogs({ sessions, attention, onSessionUpdated, schedulesPath }: ShellDialogsDeps) {
   const navigate = useNavigate()
@@ -31,8 +39,7 @@ export function useShellDialogs({ sessions, attention, onSessionUpdated, schedul
   const [restarting, setRestarting] = useState<SessionView | null>(null)
   const [initScripts, setInitScripts] = useState<SessionView | null>(null)
   const [permissions, setPermissions] = useState<SessionView | null>(null)
-  const [labelsId, setLabelsId] = useState<string | null>(null)
-  const labelled = labelsId === null ? undefined : sessions[labelsId]
+  const [labelled, setLabelsId] = useLabelsDialog(sessions)
   const [proposal, setProposal] = useState<ProposalView | null>(null)
   const [proposalsRefresh, setProposalsRefresh] = useState(0)
   const [previewId, setPreviewId] = useState<string | null>(null)
