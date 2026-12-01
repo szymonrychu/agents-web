@@ -24,6 +24,7 @@ export function SessionLabelsDialog({ session, onUpdated, onClose }: SessionLabe
   const [desired, setDesired] = useState<string[] | null>(null)
   const wanted = useRef<string[] | null>(null)
   const busy = useRef(false)
+  const closing = useRef(false)
   const labels = desired ?? session.labels ?? []
   function settle(next: string[] | null) {
     wanted.current = next
@@ -43,7 +44,13 @@ export function SessionLabelsDialog({ session, onUpdated, onClose }: SessionLabe
       settle(null)
     } finally {
       busy.current = false
+      if (closing.current) onClose()
     }
+  }
+  // a close while a save is in flight waits for the queue to drain, so no second dialog races it
+  function requestClose() {
+    if (busy.current) closing.current = true
+    else onClose()
   }
   function edit(next: string[]) {
     setError(null)
@@ -51,14 +58,14 @@ export function SessionLabelsDialog({ session, onUpdated, onClose }: SessionLabe
     if (!busy.current) void flush()
   }
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open onClose={requestClose} fullWidth maxWidth="sm">
       <DialogTitle>Labels - {session.slug}</DialogTitle>
       <DialogContent sx={{ pt: 1 }}>
         <LabelEditor label="Session labels" value={labels} onChange={edit} />
         {error && <FormHelperText error>{error}</FormHelperText>}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={requestClose}>Close</Button>
       </DialogActions>
     </Dialog>
   )

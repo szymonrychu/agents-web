@@ -62,3 +62,16 @@ test('a failed save shows the error and Close closes', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(onClose).toHaveBeenCalled()
 })
+
+test('Close while a save is in flight is deferred until the save settles', async () => {
+  let resolveSave!: (s: SessionView) => void
+  api.setSessionLabels.mockReset()
+  api.setSessionLabels.mockImplementationOnce(() => new Promise<SessionView>((r) => { resolveSave = r }))
+  const onClose = vi.fn()
+  render(<Live onClose={onClose} />)
+  await userEvent.type(screen.getByRole('combobox', { name: 'Session labels' }), 'one{Enter}')
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(onClose).not.toHaveBeenCalled()
+  await act(async () => resolveSave({ ...start, labels: ['mine', 'one'] }))
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
