@@ -4,11 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { emittedCssFor } from '../test/emittedCss'
 import { setViewport } from '../test/viewport'
+import { spec } from '../specs/testUtils'
 import { mountTasks, task } from './testUtils'
 
 const ctx = vi.hoisted(() => ({ project: null as string | null, projects: [] as { slug: string; name: string }[] }))
 vi.mock('../projects/ProjectContext', () => ({ useProject: () => ({ ...ctx, setProject: () => {} }) }))
 const api = vi.hoisted(() => ({ listTasks: vi.fn(), createTask: vi.fn() }))
+const specApi = vi.hoisted(() => ({ listSpecs: vi.fn() }))
+vi.mock('../specs/api', async (orig) => ({ ...(await orig<typeof import('../specs/api')>()), ...specApi }))
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), ...api, taskStreamUrl: () => '/tb/stream' }))
 const stream = vi.hoisted(() => ({ opts: null as null | { onEvent: (d: unknown, i: { type: string; id: string }) => void } }))
 vi.mock('../api/stream', () => ({
@@ -18,6 +21,13 @@ vi.mock('../api/stream', () => ({
   },
 }))
 
+async function pickSpec() {
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('combobox', { name: /Spec/ }))
+  const opt = await screen.findByRole('option', { name: 'S-4 Gate work' })
+  expect(screen.queryByRole('option', { name: /S-9/ })).toBeNull()
+  await userEvent.click(opt)
+}
+
 const loc = () => screen.getByTestId('loc').textContent ?? ''
 const lastCall = () => api.listTasks.mock.calls.at(-1)?.[0]
 
@@ -25,6 +35,8 @@ beforeEach(() => {
   setViewport(1440)
   api.listTasks.mockReset()
   api.createTask.mockReset()
+  specApi.listSpecs.mockReset()
+  specApi.listSpecs.mockResolvedValue({ items: [spec({ key: 'S-4', title: 'Gate work' }), spec({ key: 'S-9', title: 'Old', status: 'archived' })], next_cursor: null })
   api.listTasks.mockResolvedValue({ items: [task({ key: 'T-2', title: 'Blocked one', open_decisions: 2, blocked: true, labels: ['infra', 'p1'], assignee_session: 's1' }), task()], next_cursor: null })
 })
 afterEach(cleanup)
@@ -128,11 +140,71 @@ describe('tasks list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Write docs')
     await userEvent.type(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Labels' }), 'Docs{Enter}')
+    await pickSpec()
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(api.createTask).toHaveBeenCalled())
-    expect(api.createTask.mock.calls[0][0]).toMatchObject({ title: 'Write docs', kind: 'task', labels: ['docs'], project: 'infra' })
+    expect(api.createTask.mock.calls[0][0]).toMatchObject({ title: 'Write docs', kind: 'task', labels: ['docs'], project: 'infra', spec: 'S-4' })
     ctx.project = null
     await waitFor(() => expect(loc()).toBe('/tasks/T-7'))
+  })
+
+  test('a task needs a spec before Create is enabled', async () => {
+    mountTasks('/tasks')
+    await screen.findByText('First task')
+    await userEvent.click(screen.getByRole('button', { name: 'New' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Write docs')
+    const create = screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement
+    expect(create.disabled).toBe(true)
+    await pickSpec()
+    expect(create.disabled).toBe(false)
+  })
+
+  test('an idea is created without a spec', async () => {
+    api.createTask.mockResolvedValue(task({ key: 'T-8' }))
+    mountTasks('/tasks')
+    await screen.findByText('First task')
+    await userEvent.click(screen.getByRole('button', { name: 'New' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Idea' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Maybe')
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(api.createTask).toHaveBeenCalled())
+    expect(api.createTask.mock.calls[0][0]).toMatchObject({ kind: 'idea' })
+    expect(api.createTask.mock.calls[0][0]).not.toHaveProperty('spec')
+  })
+
+  test('a spec_required error from the server is shown', async () => {
+    api.createTask.mockRejectedValue(Object.assign(new Error('a task needs a spec'), { code: 'spec_required' }))
+    mountTasks('/tasks')
+    await screen.findByText('First task')
+    await userEvent.click(screen.getByRole('button', { name: 'New' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Write docs')
+    await pickSpec()
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByText('spec_required: a task needs a spec')).toBeTruthy()
+  })
+
+  test('switching project clears the chosen spec', async () => {
+    ctx.projects = [{ slug: 'infra', name: 'Infra' }, { slug: 'ops', name: 'Ops' }]
+    ctx.project = 'infra'
+    mountTasks('/tasks')
+    await screen.findByText('First task')
+    await userEvent.click(screen.getByRole('button', { name: 'New' }))
+    await pickSpec()
+    const dlg = within(screen.getByRole('dialog'))
+    expect(dlg.getByRole('combobox', { name: /Spec/ }).textContent).toContain('S-4')
+    await userEvent.click(dlg.getByRole('combobox', { name: 'Project' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Ops' }))
+    await waitFor(() => expect(dlg.getByRole('combobox', { name: /Spec/ }).textContent).not.toContain('S-4'))
+    ctx.project = null
+    ctx.projects = []
+  })
+
+  test('a spec list load error is shown separately from the create error', async () => {
+    specApi.listSpecs.mockRejectedValue(new Error('taskboard down'))
+    mountTasks('/tasks')
+    await screen.findByText('First task')
+    await userEvent.click(screen.getByRole('button', { name: 'New' }))
+    expect(await screen.findByText('taskboard down')).toBeTruthy()
   })
 
   test('create dialog defaults to the project selected when it opens', async () => {
