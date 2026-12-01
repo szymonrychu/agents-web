@@ -42,4 +42,6 @@ test('listApprovals builds the query', async () => {
   expect(last().url).toBe('/tb/api/v1/approvals')
   await listApprovals({ status: 'all', limit: 200 })
   expect(last().url).toBe('/tb/api/v1/approvals?status=all&limit=200')
+  await listApprovals({ status: 'closed', limit: 20, cursor: 'a b' })
+  expect(last().url).toBe('/tb/api/v1/approvals?status=closed&limit=20&cursor=a+b')
 })

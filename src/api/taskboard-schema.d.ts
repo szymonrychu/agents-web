@@ -1650,10 +1650,11 @@ export interface operations {
     list_approvals_taskboard_api_v1_approvals_get: {
         parameters: {
             query?: {
-                status?: "open" | "answered" | "withdrawn" | "expired" | "all";
+                status?: "open" | "answered" | "withdrawn" | "expired" | "closed" | "all";
                 session?: string | null;
                 project?: string | null;
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

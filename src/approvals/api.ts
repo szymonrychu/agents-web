@@ -12,11 +12,13 @@ export interface Approval extends Decision {
   project: string
 }
 export interface ApprovalQuery {
-  status?: 'open' | 'answered' | 'withdrawn' | 'expired' | 'all'
+  status?: 'open' | 'answered' | 'withdrawn' | 'expired' | 'closed' | 'all'
   session?: string
   project?: string | null
   /** Page size; the taskboard defaults to 100 and allows at most 200. */
   limit?: number
+  /** Opaque `next_cursor` of the previous page (closed listings). */
+  cursor?: string
 }
 export interface ApprovalAnswer {
   id: number
@@ -26,12 +28,13 @@ export interface ApprovalAnswer {
 
 const req = <T>(method: string, path: string, body?: unknown) => requestAt<T>(backendBase('taskboard'), method, path, body)
 
-export function listApprovals(opts: ApprovalQuery = {}): Promise<{ items: Approval[] }> {
+export function listApprovals(opts: ApprovalQuery = {}): Promise<{ items: Approval[]; next_cursor?: string | null }> {
   const q = new URLSearchParams()
   if (opts.status) q.set('status', opts.status)
   if (opts.session) q.set('session', opts.session)
   if (opts.project) q.set('project', opts.project)
   if (opts.limit) q.set('limit', String(opts.limit))
+  if (opts.cursor) q.set('cursor', opts.cursor)
   const s = q.toString()
   return req('GET', `/approvals${s ? `?${s}` : ''}`)
 }

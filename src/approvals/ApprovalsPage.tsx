@@ -9,6 +9,7 @@ import { FormError } from '../triggers'
 import { taskPath } from '../tasks/paths'
 import { ApprovalCard } from './ApprovalCard'
 import { approvalPath } from './paths'
+import { RecentApprovals } from './RecentApprovals'
 import { answerApprovals, listApprovals, type Approval, type ApprovalResult } from './api'
 
 const RESULT_TEXT: Record<ApprovalResult, string> = {
@@ -20,6 +21,18 @@ const RESULT_TEXT: Record<ApprovalResult, string> = {
 }
 
 const asker = (a: Approval) => a.asking_slug ?? a.asking_session
+
+function Results({ results }: { results: { id: number; result: ApprovalResult }[] }) {
+  if (results.length === 0) return null
+  return (
+    <Box>
+      <Typography variant="subtitle2">Results</Typography>
+      {results.map((r) => (
+        <Typography key={r.id}>{`D-${r.id}: ${RESULT_TEXT[r.result]}`}</Typography>
+      ))}
+    </Box>
+  )
+}
 
 /** Open approvals grouped by asker, answered one by one or in bulk with Go selected and Go all. */
 export function ApprovalsPage() {
@@ -45,6 +58,9 @@ export function ApprovalsPage() {
     void load()
   }, [load])
 
+  const [recentKey, setRecentKey] = useState(0)
+  const reload = async () => { await load(); setRecentKey((k) => k + 1) }
+
   const groups = useMemo(() => {
     const m = new Map<string, Approval[]>()
     for (const a of items ?? []) m.set(asker(a), [...(m.get(asker(a)) ?? []), a])
@@ -57,7 +73,7 @@ export function ApprovalsPage() {
     try {
       const r = await answerApprovals(ids.map((id) => ({ id, verdict: 'go' as const })))
       setResults(r.items.map((i) => ({ id: i.id, result: i.result })))
-      await load()
+      await reload()
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)))
     } finally {
@@ -82,14 +98,7 @@ export function ApprovalsPage() {
       </Box>
       <FormError error={error} />
       {items !== null && items.length === 0 && <Typography color="text.secondary">No open approvals</Typography>}
-      {results.length > 0 && (
-        <Box>
-          <Typography variant="subtitle2">Results</Typography>
-          {results.map((r) => (
-            <Typography key={r.id}>{`D-${r.id}: ${RESULT_TEXT[r.result]}`}</Typography>
-          ))}
-        </Box>
-      )}
+      <Results results={results} />
       {groups.map(([name, list]) => (
         <Box key={name} component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <Typography variant="subtitle1" component="h2">{`${name} (${list.length})`}</Typography>
@@ -100,11 +109,12 @@ export function ApprovalsPage() {
                 <ProjectLink to={taskPath(a.task_key)}>{a.task_title}</ProjectLink>
                 <ProjectLink to={approvalPath(a.id)} aria-label={`Open D-${a.id}`}>Open</ProjectLink>
               </Box>
-              <ApprovalCard taskKey={a.task_key} decision={a} onChanged={() => void load()} />
+              <ApprovalCard taskKey={a.task_key} decision={a} onChanged={() => void reload()} />
             </Box>
           ))}
         </Box>
       ))}
+      <RecentApprovals reloadKey={recentKey} />
     </Box>
   )
 }
