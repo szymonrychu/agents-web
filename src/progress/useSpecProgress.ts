@@ -11,7 +11,7 @@ const POLL_MS = 10_000
 export interface SpecProgressState {
   /** The spec of the session's in_progress task with its tasks and steps; null without one, without the taskboard backend or before the first load. */
   progress: SpecProgress | null
-  /** True once the current session's first load settled, so a null `progress` really means none. */
+  /** True once the current session's first load settled (succeeded or failed), so a null `progress` really means none. */
   loaded: boolean
   error: Error | undefined
 }
@@ -25,6 +25,8 @@ export function useSpecProgress(sessionId: string | undefined): SpecProgressStat
   const { data, error, refresh } = usePoll(async () => ({ sessionId, progress: enabled ? await loadSpecProgress(sessionId) : null }), POLL_MS, [sessionId, enabled])
   useTaskStream(() => void refresh())
   useSpecStream(() => void refresh())
-  const loaded = data !== undefined && data.sessionId === sessionId
-  return { progress: loaded ? data.progress : null, loaded, error: loaded ? error : undefined }
+  const current = data !== undefined && data.sessionId === sessionId
+  // A failed first load settles too (with no progress); a later successful poll brings progress back.
+  const loaded = current || error !== undefined
+  return { progress: current ? data.progress : null, loaded, error: loaded ? error : undefined }
 }

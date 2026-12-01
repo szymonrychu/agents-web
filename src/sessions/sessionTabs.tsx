@@ -59,14 +59,26 @@ export function useSessionTabs(entry: SessionEntry | undefined, segment: string 
   return entry ? { tabs, selected, progress } : undefined
 }
 
-/** The strip of tabs of the open session; a tab is a link-like button that pushes its path. */
+/** The DOM ids that link a tab to its panel (aria-controls / aria-labelledby). */
+export const sessionTabId = (id: string) => `session-tab-${id}`
+export const sessionTabPanelId = (id: string) => `session-tabpanel-${id}`
+
+/** The strip of tabs of the open session; selecting a tab (click or arrow keys) pushes its path. */
 export function SessionTabs({ slug, state }: { slug: string; state: SessionTabsState }) {
   const navigate = useNavigate()
   const { search } = useLocation()
   return (
-    <Tabs value={state.selected} variant="scrollable" scrollButtons="auto" aria-label="Session views" sx={{ minWidth: 0 }}>
+    <Tabs
+      value={state.selected}
+      onChange={(_e, id: string) => navigate(sessionPath(slug, search, id === SESSION_TABS[0].id ? undefined : id))}
+      selectionFollowsFocus
+      variant="scrollable"
+      scrollButtons="auto"
+      aria-label="Session views"
+      sx={{ minWidth: 0 }}
+    >
       {state.tabs.map((t) => (
-        <Tab key={t.id} value={t.id} label={t.label} onClick={() => navigate(sessionPath(slug, search, t.id === SESSION_TABS[0].id ? undefined : t.id))} />
+        <Tab key={t.id} value={t.id} label={t.label} id={sessionTabId(t.id)} aria-controls={sessionTabPanelId(t.id)} />
       ))}
     </Tabs>
   )

@@ -638,6 +638,41 @@ describe('session tabs', () => {
   })
 })
 
+describe('session tabs resilience', () => {
+  const configure = (ids: string[]) =>
+    loadConfig(async () => new Response(JSON.stringify({ backends: ids.map((id) => ({ id, label: id, basePath: `/${id}/api/v1` })) })))
+  beforeEach(() => {
+    specsApi.getSpec.mockResolvedValue(spec({ key: 'S-2', title: 'Tabs spec' }))
+    specsApi.listSteps.mockResolvedValue({ items: [], steps_version: 1 })
+  })
+  const working = () => tasksApi.listTasks.mockResolvedValue({ items: [task({ key: 'T-2', status: 'in_progress', spec: 'S-2' })], next_cursor: null })
+
+  test('a failing first progress load on /progress lands on Chat with the bare URL', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    tasksApi.listTasks.mockRejectedValue(new Error('taskboard down'))
+    const router = mountRouter('/sessions/alpha/progress')
+    await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
+    expect(views()).toEqual(['Chat'])
+  })
+
+  test('tabs are keyboard operable and linked to their panels', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    working()
+    const router = mountRouter('/sessions/alpha')
+    const strip = () => within(screen.getByRole('tablist', { name: 'Session views' }))
+    await screen.findByRole('tablist', { name: 'Session views' })
+    const chat = await strip().findByRole('tab', { name: 'Chat' })
+    await strip().findByRole('tab', { name: 'Progress' })
+    chat.focus()
+    fireEvent.keyDown(chat, { key: 'ArrowRight' })
+    await waitFor(() => expect(where(router)).toBe('/sessions/alpha/progress'))
+    const progress = strip().getByRole('tab', { name: 'Progress' })
+    const panel = await screen.findByRole('tabpanel', { name: 'Progress' })
+    expect(progress.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(progress.id)
+  })
+})
+
 describe('ribbon retirement', () => {
   test('ribbon_files_retired', () => {
     // Filesystem check via Vite's glob (keys only, nothing is imported), independent of git state.

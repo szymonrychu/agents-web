@@ -5,7 +5,7 @@ import { useOutletContext, useParams } from 'react-router'
 import { NotFound } from '../layout/NotFound'
 import type { SessionEntry, SessionsState } from '../ribbon/useSessions'
 import { SessionsPage } from './SessionsPage'
-import type { SessionTabsState } from './sessionTabs'
+import { sessionTabId, sessionTabPanelId, type SessionTabsState } from './sessionTabs'
 
 /** What the layout route hands the session routes through its Outlet. */
 export interface SessionsOutlet {
@@ -50,7 +50,7 @@ export function SessionRoute() {
     <Box data-testid="workspace" data-session={entry.session.id} sx={{ flexGrow: 1, minHeight: 0 }}>
       {/* Every present tab stays mounted (the composer draft survives a switch); only the selected one is shown. */}
       {tabs.tabs.map((t) => (
-        <Box key={t.id} role="tabpanel" aria-label={t.label} hidden={t.id !== tabs.selected} sx={{ height: '100%', minHeight: 0, overflow: 'auto', display: t.id === tabs.selected ? 'block' : 'none' }}>
+        <Box key={t.id} role="tabpanel" id={sessionTabPanelId(t.id)} aria-labelledby={sessionTabId(t.id)} hidden={t.id !== tabs.selected} sx={{ height: '100%', minHeight: 0, overflow: 'auto', display: t.id === tabs.selected ? 'block' : 'none' }}>
           {t.render(ctx)}
         </Box>
       ))}
