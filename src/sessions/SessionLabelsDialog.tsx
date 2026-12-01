@@ -20,27 +20,41 @@ export interface SessionLabelsDialogProps {
 
 export function SessionLabelsDialog({ session, onUpdated, onClose }: SessionLabelsDialogProps) {
   const [error, setError] = useState<string | null>(null)
-  // the editor value: saves build on it, so edits made while a save is in flight are not lost
-  const [labels, setLabels] = useState(session.labels ?? [])
-  const latest = useRef(0)
-  async function save(next: string[]) {
-    const request = ++latest.current
-    setLabels(next)
-    setError(null)
+  // null = idle; otherwise the latest list the user wants saved. Shown in place of the live labels.
+  const [desired, setDesired] = useState<string[] | null>(null)
+  const wanted = useRef<string[] | null>(null)
+  const busy = useRef(false)
+  const labels = desired ?? session.labels ?? []
+  function settle(next: string[] | null) {
+    wanted.current = next
+    setDesired(next)
+  }
+  // one PATCH at a time; after each success send the latest wanted list if it changed meanwhile
+  async function flush() {
+    busy.current = true
     try {
-      const saved = await setSessionLabels(session.id, next)
-      if (request === latest.current) onUpdated(saved)
+      while (wanted.current) {
+        const sent = wanted.current
+        onUpdated(await setSessionLabels(session.id, sent))
+        if (wanted.current === sent) settle(null)
+      }
     } catch (e) {
-      if (request !== latest.current) return
-      setLabels(session.labels ?? [])
       setError(e instanceof Error ? e.message : String(e))
+      settle(null)
+    } finally {
+      busy.current = false
     }
+  }
+  function edit(next: string[]) {
+    setError(null)
+    settle(next)
+    if (!busy.current) void flush()
   }
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>Labels - {session.slug}</DialogTitle>
       <DialogContent sx={{ pt: 1 }}>
-        <LabelEditor label="Session labels" value={labels} onChange={(labels) => void save(labels)} />
+        <LabelEditor label="Session labels" value={labels} onChange={edit} />
         {error && <FormHelperText error>{error}</FormHelperText>}
       </DialogContent>
       <DialogActions>

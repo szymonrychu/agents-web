@@ -457,6 +457,9 @@ describe('App', () => {
     expect(await screen.findByRole('combobox', { name: 'Session labels' })).toBeTruthy()
     emit('session_removed', { session_id: 'c1' })
     await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Session labels' })).toBeNull())
+    emit('session_status', { session: session('c1', 'alpha') })
+    await waitFor(() => expect(tabs()).toHaveLength(2))
+    expect(screen.queryByRole('combobox', { name: 'Session labels' })).toBeNull()
   })
 
   test('restart_from_top_bar_confirms_and_posts', async () => {
