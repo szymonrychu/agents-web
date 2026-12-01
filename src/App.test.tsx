@@ -636,6 +636,19 @@ describe('session tabs', () => {
     fireEvent.click(strip().getByRole('tab', { name: 'Chat' }))
     expect((screen.getByPlaceholderText('Message the session') as HTMLTextAreaElement).value).toBe('half typed')
   })
+
+  test('on a phone the session page shows the same Chat/Progress tab strip', async () => {
+    setViewport(400)
+    await configure(['orchestrator', 'taskboard'])
+    working()
+    const router = mountRouter('/sessions/alpha')
+    const strip = await screen.findByRole('tablist', { name: 'Session views' })
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
+    expect(screen.getAllByRole('tablist').map((t) => t.getAttribute('aria-label'))).toEqual(['Session views'])
+    fireEvent.click(within(strip).getByRole('tab', { name: 'Progress' }))
+    await waitFor(() => expect(where(router)).toBe('/sessions/alpha/progress'))
+    expect(await screen.findByRole('tabpanel', { name: 'Progress' })).toBeTruthy()
+  })
 })
 
 describe('session tabs resilience', () => {
