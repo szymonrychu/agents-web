@@ -53,6 +53,7 @@ export function ApprovalCard({ taskKey, decision, onChanged }: ApprovalCardProps
     }
   }
 
+  const badge = chatAnswerBadge(decision)
   return (
     <Paper variant="outlined" sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Typography sx={{ fontWeight: 500 }}>{decision.question}</Typography>
@@ -70,7 +71,7 @@ export function ApprovalCard({ taskKey, decision, onChanged }: ApprovalCardProps
       )}
       {decision.context !== '' && <Markdown>{decision.context}</Markdown>}
       {!open && <Typography color="text.secondary">{closedText(decision)}</Typography>}
-      {chatAnswerBadge(decision) && <Chip size="small" label={chatAnswerBadge(decision)} sx={{ alignSelf: 'flex-start' }} />}
+      {badge && <Chip size="small" label={badge} sx={{ alignSelf: 'flex-start' }} />}
       {open && (
         <>
           {notice && <Alert severity="info">{notice}</Alert>}

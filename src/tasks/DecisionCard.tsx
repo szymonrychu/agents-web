@@ -44,6 +44,7 @@ function QuestionCard({ taskKey, decision, onChanged }: DecisionCardProps) {
   const [busy, setBusy] = useState(false)
   const withProject = useProjectPath()
 
+  const badge = chatAnswerBadge(decision)
   const header = (
     <>
       <Typography sx={{ fontWeight: 500 }}>{decision.question}</Typography>
@@ -62,7 +63,7 @@ function QuestionCard({ taskKey, decision, onChanged }: DecisionCardProps) {
             : `Answer: ${answerText(decision)}`}
           {decision.note ? ` (${decision.note})` : ''}
         </Typography>
-        {chatAnswerBadge(decision) && <Chip size="small" label={chatAnswerBadge(decision)} sx={{ alignSelf: 'flex-start' }} />}
+        {badge && <Chip size="small" label={badge} sx={{ alignSelf: 'flex-start' }} />}
         {decision.status === 'withdrawn' && decision.superseded_by != null && (
           decision.superseded_by_task_key ? (
             <Link component={RouterLink} to={withProject(taskPath(decision.superseded_by_task_key))}>
