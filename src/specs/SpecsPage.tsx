@@ -88,6 +88,7 @@ export function SpecsPage() {
           exclusive
           size="small"
           aria-label="Status"
+          sx={{ flexWrap: 'wrap', maxWidth: '100%' }}
           value={status}
           onChange={(_, v: Filter | null) => v !== null && update((p) => (v === 'all' ? p.delete('status') : p.set('status', v)))}
         >
