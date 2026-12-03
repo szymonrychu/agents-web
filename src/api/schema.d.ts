@@ -12166,7 +12166,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description payload_too_large: the body exceeds 256 KiB */
+            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -12242,7 +12242,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description payload_too_large: the body exceeds 256 KiB */
+            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -12318,7 +12318,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description payload_too_large: the body exceeds 256 KiB */
+            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -12394,7 +12394,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description payload_too_large: the body exceeds 256 KiB */
+            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -12470,7 +12470,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description payload_too_large: the body exceeds 256 KiB */
+            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
             413: {
                 headers: {
                     [name: string]: unknown;
