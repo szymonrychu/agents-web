@@ -21,10 +21,12 @@ const proposals = vi.hoisted(() => ({ listProposals: vi.fn(), getProposal: vi.fn
 const stream = vi.hoisted(() => ({ opts: null as null | StreamOptions, taskOpts: null as null | StreamOptions, taskHandlers: [] as StreamOptions[], close: vi.fn() }))
 const tasksApi = vi.hoisted(() => ({ listTasks: vi.fn(), answerDecision: vi.fn() }))
 const specsApi = vi.hoisted(() => ({ getSpec: vi.fn(), listSteps: vi.fn() }))
+const owuiApi = vi.hoisted(() => ({ getChannel: vi.fn() }))
 
 vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), ...api, statusStreamUrl: () => '/api/v1/stream' }))
 vi.mock('./proposals/api', () => proposals)
 vi.mock('./tasks/api', async (orig) => ({ ...(await orig<typeof import('./tasks/api')>()), ...tasksApi }))
+vi.mock('./openwebui/api', () => owuiApi)
 vi.mock('./specs/api', async (orig) => ({ ...(await orig<typeof import('./specs/api')>()), ...specsApi }))
 vi.mock('./api/stream', async (orig) => ({
   ...(await orig<typeof import('./api/stream')>()),
@@ -709,5 +711,71 @@ describe('ribbon retirement', () => {
       expect(onDisk).not.toContain(gone)
     }
     expect(onDisk).toContain('./ribbon/useSessions.ts')
+  })
+})
+
+describe('Open WebUI tab', () => {
+  const withFlag = (flag: 'on_top' | 'instead' | null) =>
+    api.listSessions.mockResolvedValue([{ ...session('c1', 'alpha'), openwebui: flag } as SessionView])
+  const strip = () => within(screen.getByRole('tablist', { name: 'Session views' }))
+  beforeEach(() => {
+    api.listAgents.mockResolvedValue([])
+  })
+
+  test.each([['on_top'], ['instead']] as const)('the tab is present when openwebui is %s', async (flag) => {
+    withFlag(flag)
+    mount('/sessions/alpha')
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Open WebUI']))
+  })
+
+  test('the tab is absent when openwebui is not set', async () => {
+    withFlag(null)
+    mount('/sessions/alpha')
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    expect(views()).toEqual(['Chat'])
+  })
+
+  test('the channel is fetched and the iframe mounted only once the tab is selected', async () => {
+    withFlag('on_top')
+    owuiApi.getChannel.mockResolvedValue({ url: 'https://chat.example.test/channel/abc' })
+    mount('/sessions/alpha')
+    await screen.findByRole('tablist', { name: 'Session views' })
+    fireEvent.click(await strip().findByRole('tab', { name: 'Open WebUI' }))
+    expect(owuiApi.getChannel).toHaveBeenCalledWith('c1')
+    const frame = (await screen.findByTitle('Open WebUI')) as HTMLIFrameElement
+    expect(frame.src).toBe('https://chat.example.test/channel/abc')
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads')
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(frame.getAttribute('allow')).toBe('clipboard-write')
+    expect(screen.getByRole('link', { name: 'Open in new tab' }).getAttribute('href')).toBe('https://chat.example.test/channel/abc')
+    // it stays mounted when another tab is selected
+    fireEvent.click(strip().getByRole('tab', { name: 'Chat' }))
+    expect(screen.getByTitle('Open WebUI')).toBeTruthy()
+    expect(owuiApi.getChannel).toHaveBeenCalledTimes(1)
+  })
+
+  test('nothing is fetched while another tab is selected', async () => {
+    withFlag('on_top')
+    mount('/sessions/alpha')
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Open WebUI']))
+    expect(owuiApi.getChannel).not.toHaveBeenCalled()
+    expect(screen.queryByTitle('Open WebUI')).toBeNull()
+  })
+
+  test('a failing connector shows an error with a retry that loads the channel', async () => {
+    withFlag('instead')
+    owuiApi.getChannel.mockRejectedValueOnce(new Error('connector down')).mockResolvedValue({ url: 'https://chat.example.test/channel/abc' })
+    mount('/sessions/alpha/openwebui')
+    expect((await screen.findByRole('alert')).textContent).toContain('connector down')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByTitle('Open WebUI')).toBeTruthy()
+  })
+
+  test.each([['javascript:alert(1)'], ['http://chat.example.test/channel/abc']])('a non-https channel URL is refused: %s', async (url) => {
+    withFlag('on_top')
+    owuiApi.getChannel.mockResolvedValue({ url })
+    mount('/sessions/alpha/openwebui')
+    expect((await screen.findByRole('alert')).textContent).toContain('unusable')
+    expect(screen.queryByTitle('Open WebUI')).toBeNull()
   })
 })

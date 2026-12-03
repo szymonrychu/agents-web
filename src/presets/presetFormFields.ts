@@ -58,6 +58,7 @@ export const PRESET_FORM_FIELDS: Record<string, string> = {
   volumes: 'Volume 1',
   handoff_profile: 'Handoff profile',
   questions: 'Questions',
+  openwebui: 'Open WebUI',
   'wrapper.auto_compact.idle_seconds': 'Auto-compact idle seconds',
   'wrapper.auto_compact.instructions': 'Auto-compact instructions',
   'wrapper.auto_compact.min_context_tokens': 'Auto-compact min context tokens',

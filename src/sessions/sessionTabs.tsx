@@ -1,9 +1,10 @@
-/** The tabs of one session (Chat, Progress): a typed registry, the URL-selected state and the strip shown in the top bar. */
+/** The tabs of one session (Chat, Progress, Open WebUI): a typed registry, the URL-selected state and the strip shown in the top bar. */
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import { type ReactNode, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ChatView } from '../chat/ChatView'
+import { OpenWebuiPanel } from '../openwebui/OpenWebuiPanel'
 import { SpecProgressPanel } from '../progress/SpecProgressPanel'
 import { type SpecProgressState, useSpecProgress } from '../progress/useSpecProgress'
 import { sortedAgents, type SessionEntry } from '../ribbon/useSessions'
@@ -21,6 +22,8 @@ export interface SessionTabDef {
   label: string
   /** Absent means always present. */
   present?: (ctx: SessionTabContext) => boolean
+  /** Mounted only once the tab has been selected (then kept mounted); for tabs that load something heavy, like an iframe. */
+  lazy?: boolean
   render: (ctx: SessionTabContext) => ReactNode
 }
 
@@ -28,6 +31,7 @@ export interface SessionTabDef {
 export const SESSION_TABS: readonly SessionTabDef[] = [
   { id: 'chat', label: 'Chat', render: ({ entry }) => <ChatView session={entry.session} agents={sortedAgents(entry)} /> },
   { id: 'progress', label: 'Progress', present: ({ progress }) => progress.progress !== null, render: ({ progress }) => <SpecProgressPanel state={progress} /> },
+  { id: 'openwebui', label: 'Open WebUI', present: ({ entry }) => Boolean(entry.session.openwebui), lazy: true, render: ({ entry }) => <OpenWebuiPanel sessionId={entry.session.id} /> },
 ]
 
 export interface SessionTabsState {
