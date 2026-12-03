@@ -744,6 +744,9 @@ describe('Open WebUI tab', () => {
     expect(owuiApi.getChannel).toHaveBeenCalledWith('c1')
     const frame = (await screen.findByTitle('Open WebUI')) as HTMLIFrameElement
     expect(frame.src).toBe('https://chat.example.test/channel/abc')
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads')
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(frame.getAttribute('allow')).toBe('clipboard-write')
     expect(screen.getByRole('link', { name: 'Open in new tab' }).getAttribute('href')).toBe('https://chat.example.test/channel/abc')
     // it stays mounted when another tab is selected
     fireEvent.click(strip().getByRole('tab', { name: 'Chat' }))
@@ -768,9 +771,9 @@ describe('Open WebUI tab', () => {
     expect(await screen.findByTitle('Open WebUI')).toBeTruthy()
   })
 
-  test('a non-http channel URL is refused', async () => {
+  test.each([['javascript:alert(1)'], ['http://chat.example.test/channel/abc']])('a non-https channel URL is refused: %s', async (url) => {
     withFlag('on_top')
-    owuiApi.getChannel.mockResolvedValue({ url: 'javascript:alert(1)' })
+    owuiApi.getChannel.mockResolvedValue({ url })
     mount('/sessions/alpha/openwebui')
     expect((await screen.findByRole('alert')).textContent).toContain('unusable')
     expect(screen.queryByTitle('Open WebUI')).toBeNull()

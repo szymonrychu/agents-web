@@ -8,11 +8,11 @@ import { getChannel } from './api'
 
 type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; url: string }
 
-/** Only a http(s) URL goes into the iframe and the link; anything else from the connector is refused. */
+/** Only an https URL goes into the iframe and the link; anything else from the connector is refused. */
 const safeUrl = (raw: string): string | null => {
   try {
     const u = new URL(raw)
-    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null
+    return u.protocol === 'https:' ? u.toString() : null
   } catch {
     return null
   }
@@ -62,7 +62,11 @@ export function OpenWebuiPanel({ sessionId }: { sessionId: string }) {
       <Box sx={{ px: 1, py: 0.5, textAlign: 'right' }}>
         <Link href={state.url} target="_blank" rel="noopener noreferrer">Open in new tab</Link>
       </Box>
-      <Box component="iframe" title="Open WebUI" src={state.url} sx={{ flexGrow: 1, minHeight: 0, border: 0, width: '100%' }} />
+      <Box component="iframe" title="Open WebUI" src={state.url}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+        referrerPolicy="no-referrer"
+        allow="clipboard-write"
+        sx={{ flexGrow: 1, minHeight: 0, border: 0, width: '100%' }} />
     </Box>
   )
 }
