@@ -133,7 +133,6 @@ export interface FormValues {
   handoffProfile: string
   /** Where the session asks the user (`tasks` or `chat`); empty means unset (S-181). */
   questions: string
-  openwebui: string
 }
 
 export type FormErrors = Partial<Record<Exclude<keyof FormValues, 'env' | 'initScripts' | 'agentCommands' | 'anyMcpSources' | 'kubeNamespaceAccess' | 'volumes'>, string>> & { volumes?: (string | undefined)[]; env?: (string | undefined)[]; envSection?: string; initScripts?: (string | undefined)[]; anyMcpSources?: (string | undefined)[]; kubeNamespaceAccess?: (string | undefined)[] }
@@ -154,7 +153,7 @@ export const RUNAWAY_FIELDS = [
 
 
 /** What the user set: a spec key, with the four resource fields counting as one `resources` key. */
-export type SetKey = 'replicas' | 'maxReplicas' | 'static' | 'model' | 'effort' | 'peers' | 'workdir' | 'pvcSize' | 'env' | 'anyMcp' | 'anyMcpSources' | 'initScripts' | 'startPrompt' | 'maxAttempts' | 'autoCompact' | 'resources' | 'hookUrl' | 'image' | WrapperField | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | 'quotaSevenDaySoft' | (typeof RUNAWAY_FIELDS)[number]['field'] | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile' | 'questions' | 'openwebui'
+export type SetKey = 'replicas' | 'maxReplicas' | 'static' | 'model' | 'effort' | 'peers' | 'workdir' | 'pvcSize' | 'env' | 'anyMcp' | 'anyMcpSources' | 'initScripts' | 'startPrompt' | 'maxAttempts' | 'autoCompact' | 'resources' | 'hookUrl' | 'image' | WrapperField | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | 'quotaSevenDaySoft' | (typeof RUNAWAY_FIELDS)[number]['field'] | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile' | 'questions'
 
 /** Form values together with the fields that are set (the ones a save writes to the preset). */
 export interface FormState {
@@ -181,7 +180,7 @@ export function blankValues(meta: Meta | null): FormValues {
     memRequest: d?.resources.requests.memory ?? '', memLimit: d?.resources.limits.memory ?? '', hookUrl: '', image: '',
     autocloseAfter: '', inactivityReminder: '', inactivityClose: '', quotaFiveHour: '', quotaSevenDay: '', quotaSevenDaySoft: '', reuseRunningAgent: false, sessionMessaging: false, kubeClusterAccess: false, kubeNamespaceAccess: [], docker: false, dockerStorage: '', dockerCpu: '', dockerMemory: '', compactIdle: '', compactInstructions: '', compactMinTokens: '', systemAppend: '', restartPrompt: '', turnStall: '', maxRestarts: '', turnMax: '',
     agentCommands: [], permAllow: '', permDeny: '', permissionMode: '', hooks: '', mcpServers: '', plugins: '', managedSettings: '', runawayMaxTurnsPerTask: '', runawayMaxTokensPerTask: '', runawayMaxStopContinuations: '', runawayMaxAgentSpawns: '', runawayToolFailureRepeats: '', runawayMaxConcurrentSubagents: '', runawayMaxSubagentSpawnDepth: '',
-    volumes: [], handoffProfile: '', questions: '', openwebui: '',
+    volumes: [], handoffProfile: '', questions: '',
   }
 }
 
@@ -287,10 +286,6 @@ export function stateFromPreset(meta: Meta | null, name: string, spec: Partial<S
   if (spec.handoff_profile) {
     values.handoffProfile = spec.handoff_profile
     setKeys.add('handoffProfile')
-  }
-  if (spec.openwebui) {
-    values.openwebui = spec.openwebui
-    setKeys.add('openwebui')
   }
   if (spec.questions) {
     values.questions = spec.questions
@@ -508,7 +503,7 @@ const OWNED_PATHS: Record<SetKey, string[]> = {
   autoCompact: ['auto_compact_pct'], resources: ['resources.requests.cpu', 'resources.requests.memory', 'resources.limits.cpu', 'resources.limits.memory'],
   hookUrl: ['discard_hook_url'], image: ['image'], autocloseAfter: ['autoclose_after_seconds'], inactivityReminder: ['inactivity.reminder_seconds'], inactivityClose: ['inactivity.close_seconds'],
   quotaFiveHour: ['usage_quota.five_hour_pct'], quotaSevenDay: ['usage_quota.seven_day_pct'], quotaSevenDaySoft: ['usage_quota.seven_day_soft_pct'], reuseRunningAgent: ['reuse_running_agent'], sessionMessaging: ['session_messaging'],
-  kubeClusterAccess: ['kube_cluster_access'], kubeNamespaceAccess: ['kube_namespace_access'], docker: ['docker', 'docker_storage', 'docker_cpu', 'docker_memory'], volumes: ['volumes'], handoffProfile: ['handoff_profile'], questions: ['questions'], openwebui: ['openwebui'],
+  kubeClusterAccess: ['kube_cluster_access'], kubeNamespaceAccess: ['kube_namespace_access'], docker: ['docker', 'docker_storage', 'docker_cpu', 'docker_memory'], volumes: ['volumes'], handoffProfile: ['handoff_profile'], questions: ['questions'],
   compactIdle: ['wrapper.auto_compact.idle_seconds'], compactInstructions: ['wrapper.auto_compact.instructions'], compactMinTokens: ['wrapper.auto_compact.min_context_tokens'],
   systemAppend: ['wrapper.system_append'], restartPrompt: ['wrapper.restart_continue_prompt'], turnStall: ['wrapper.turn_stall_seconds'], maxRestarts: ['wrapper.max_restarts'],
   turnMax: ['wrapper.turn_max_seconds'], agentCommands: ['wrapper.agent_commands'], permAllow: ['wrapper.permissions.allow'], permDeny: ['wrapper.permissions.deny'],
@@ -630,7 +625,6 @@ function sparsePresetSpec(v: FormValues, setKeys: ReadonlySet<SetKey>): Partial<
   }
   if (setKeys.has('volumes') && v.volumes.length > 0) spec.volumes = v.volumes.map(attachmentFromRow)
   if (setKeys.has('handoffProfile') && str(v.handoffProfile) !== undefined) spec.handoff_profile = v.handoffProfile as NonNullable<SessionSpec['handoff_profile']>
-  if (setKeys.has('openwebui') && str(v.openwebui) !== undefined) spec.openwebui = v.openwebui as NonNullable<SessionSpec['openwebui']>
   if (setKeys.has('questions') && str(v.questions) !== undefined) spec.questions = v.questions as NonNullable<SessionSpec['questions']>
   const wrapper = wrapperFromValues(v, setKeys)
   if (Object.keys(wrapper).length > 0) spec.wrapper = wrapper

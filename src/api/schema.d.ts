@@ -1790,7 +1790,9 @@ export interface paths {
          *     unhandled incoming session message it received (409 `unhandled_messages`, the error lists
          *     them in `messages` as `{id, from}`), not being discarded (409 `session_deleting`). The sweeper
          *     discards the session `ORCH_CLOSE_GRACE_SECONDS` after the request; a repeat call keeps the
-         *     first request.
+         *     first request. After the close request commits, the reason is queued as a session_closed
+         *     notice, best-effort, to the active senders of the `handled` ids and, on the first request
+         *     only, to the creating superleader.
          */
         post: operations["close_agent_v1_close_post"];
         delete?: never;
@@ -1838,6 +1840,46 @@ export interface paths {
          */
         post: operations["handoff_submit_agent_v1_handoff_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/v1/hooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller session's hooks */
+        get: operations["hook_list_agent_v1_hooks_get"];
+        put?: never;
+        /**
+         * Register a session hook
+         * @description A prompt queued into the caller's own session (a superleader's may name another with
+         *     `deliver_to`; notice `hook`, regular lane) when the event happens.
+         *     At most `hooks.MAX_PER_SESSION` per session; hooks die with the session.
+         */
+        post: operations["hook_create_agent_v1_hooks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/v1/hooks/{hook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of the caller's hooks */
+        delete: operations["hook_delete_agent_v1_hooks__hook_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2005,27 +2047,6 @@ export interface paths {
         head?: never;
         /** Mindmap maps, nodes, edges, notes, links and directions as the caller's session */
         patch: operations["item_agent_v1_mindmap__path__patch"];
-        trace?: never;
-    };
-    "/agent/v1/openwebui/{path}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open WebUI session chat (connector) as the caller's session */
-        get: operations["item_agent_v1_openwebui__path__get"];
-        /** Open WebUI session chat (connector) as the caller's session */
-        put: operations["item_agent_v1_openwebui__path__put"];
-        /** Open WebUI session chat (connector) as the caller's session */
-        post: operations["item_agent_v1_openwebui__path__post"];
-        /** Open WebUI session chat (connector) as the caller's session */
-        delete: operations["item_agent_v1_openwebui__path__delete"];
-        options?: never;
-        head?: never;
-        /** Open WebUI session chat (connector) as the caller's session */
-        patch: operations["item_agent_v1_openwebui__path__patch"];
         trace?: never;
     };
     "/agent/v1/project/messages": {
@@ -4433,6 +4454,97 @@ export interface components {
             /** To */
             to?: string | null;
         };
+        /** HookIn */
+        HookIn: {
+            /** At */
+            at?: string | null;
+            /**
+             * By User
+             * @default true
+             */
+            by_user: boolean;
+            /** Count */
+            count?: number | null;
+            /** Deliver To */
+            deliver_to?: string | null;
+            /** Interval Seconds */
+            interval_seconds?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "at" | "every" | "usage" | "session_stopped" | "spec_created" | "spec_updated" | "decision_answered";
+            /** Metric */
+            metric?: ("seven_day" | "five_hour") | null;
+            /**
+             * Once
+             * @default false
+             */
+            once: boolean;
+            /** Project */
+            project?: string | null;
+            /** Prompt */
+            prompt: string;
+            /** Session */
+            session?: string | null;
+            /** Spec */
+            spec?: string | null;
+            /** Start At */
+            start_at?: string | null;
+            /** Task */
+            task?: string | null;
+            /** Threshold Pct */
+            threshold_pct?: number | null;
+        };
+        /** HookOut */
+        HookOut: {
+            /** Armed */
+            armed: boolean;
+            /** By User */
+            by_user: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deliver To */
+            deliver_to: string | null;
+            /** Fire Count */
+            fire_count: number;
+            /** Id */
+            id: string;
+            /** Interval Seconds */
+            interval_seconds: number | null;
+            /** Kind */
+            kind: string;
+            /** Last Fired At */
+            last_fired_at: string | null;
+            /** Metric */
+            metric: string | null;
+            /** Next Fire At */
+            next_fire_at: string | null;
+            /** Once */
+            once: boolean;
+            /** Project */
+            project: string | null;
+            /** Prompt */
+            prompt: string;
+            /** Remaining Count */
+            remaining_count: number | null;
+            /** Session */
+            session: string | null;
+            /** Spec */
+            spec: string | null;
+            /** Task */
+            task: string | null;
+            /** Threshold Pct */
+            threshold_pct: number | null;
+        };
+        /** HooksOut */
+        HooksOut: {
+            /** Hooks */
+            hooks: components["schemas"]["HookOut"][];
+        };
         /**
          * InactivityLimits
          * @description Per-preset inactivity limits, in seconds, overriding `ORCH_INACTIVITY_REMINDER_SECONDS` and
@@ -4751,7 +4863,7 @@ export interface components {
             /** Next Attempt At */
             next_attempt_at: string | null;
             /** Notice */
-            notice?: ("inactivity_reminder" | "inactivity_close" | "handover" | "proposal" | "project_grant" | "handoff_notice" | "handoff_request" | "handoff_return" | "autoclose" | "runaway_parked" | "handoff_nudge" | "handoff_escalation" | "usage_soft" | "usage_hard" | "usage_lifted" | "session_closed") | null;
+            notice?: ("inactivity_reminder" | "inactivity_close" | "handover" | "proposal" | "project_grant" | "handoff_notice" | "handoff_request" | "handoff_return" | "autoclose" | "runaway_parked" | "handoff_nudge" | "handoff_escalation" | "usage_soft" | "usage_hard" | "usage_lifted" | "session_closed" | "hook") | null;
             /**
              * Session Id
              * Format: uuid
@@ -5754,8 +5866,6 @@ export interface components {
             max_replicas?: number | null;
             /** Model */
             model?: string | null;
-            /** Openwebui */
-            openwebui?: ("on_top" | "instead") | null;
             /**
              * Peers
              * @default true
@@ -5849,8 +5959,6 @@ export interface components {
             max_replicas?: number | null;
             /** Model */
             model?: string | null;
-            /** Openwebui */
-            openwebui?: ("on_top" | "instead") | null;
             /**
              * Peers
              * @default true
@@ -6054,8 +6162,6 @@ export interface components {
             max_replicas: number;
             /** Observed Generation */
             observed_generation: number;
-            /** Openwebui */
-            openwebui?: ("on_top" | "instead") | null;
             /** Overrides */
             overrides?: {
                 [key: string]: components["schemas"]["OverrideOrigin"];
@@ -11503,6 +11609,106 @@ export interface operations {
             };
         };
     };
+    hook_list_agent_v1_hooks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-orch-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HooksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_create_agent_v1_hooks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-orch-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_delete_agent_v1_hooks__hook_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-orch-session"?: string | null;
+            };
+            path: {
+                hook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     init_scripts_get_agent_v1_init_scripts_get: {
         parameters: {
             query?: never;
@@ -12107,386 +12313,6 @@ export interface operations {
                 };
             };
             /** @description mindmap_unconfigured or mindmap_unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    item_agent_v1_openwebui__path__get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-orch-session"?: string | null;
-            };
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connector's status and JSON body, unchanged */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No content, passed through */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description unauthorized: missing or invalid agent credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description forbidden (not a live agent pod) or openwebui_not_enabled */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description not_found: the path has an empty, . or .. segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description openwebui_unavailable: no connector configured or the call failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    item_agent_v1_openwebui__path__put: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-orch-session"?: string | null;
-            };
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connector's status and JSON body, unchanged */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No content, passed through */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description unauthorized: missing or invalid agent credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description forbidden (not a live agent pod) or openwebui_not_enabled */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description not_found: the path has an empty, . or .. segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description openwebui_unavailable: no connector configured or the call failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    item_agent_v1_openwebui__path__post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-orch-session"?: string | null;
-            };
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connector's status and JSON body, unchanged */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No content, passed through */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description unauthorized: missing or invalid agent credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description forbidden (not a live agent pod) or openwebui_not_enabled */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description not_found: the path has an empty, . or .. segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description openwebui_unavailable: no connector configured or the call failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    item_agent_v1_openwebui__path__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-orch-session"?: string | null;
-            };
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connector's status and JSON body, unchanged */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No content, passed through */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description unauthorized: missing or invalid agent credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description forbidden (not a live agent pod) or openwebui_not_enabled */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description not_found: the path has an empty, . or .. segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description openwebui_unavailable: no connector configured or the call failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    item_agent_v1_openwebui__path__patch: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "x-orch-session"?: string | null;
-            };
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The connector's status and JSON body, unchanged */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description No content, passed through */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description unauthorized: missing or invalid agent credentials */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description forbidden (not a live agent pod) or openwebui_not_enabled */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description not_found: the path has an empty, . or .. segment */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description payload_too_large: the body exceeds ORCH_OPENWEBUI_MAX_BODY_BYTES */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description openwebui_unavailable: no connector configured or the call failed */
             503: {
                 headers: {
                     [name: string]: unknown;

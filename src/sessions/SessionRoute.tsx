@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
 import { useOutletContext, useParams } from 'react-router'
 import { NotFound } from '../layout/NotFound'
 import type { SessionEntry, SessionsState } from '../ribbon/useSessions'
@@ -36,10 +35,6 @@ export function SessionRoute() {
   const { ref } = useParams()
   const { state, dismiss, tabs } = useOutletContext<SessionsOutlet>()
   const entry = findSession(state.sessions, ref)
-  // Lazy tabs mount on first selection and stay mounted; keyed by session so another session starts unmounted.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
-  const selectedKey = entry && tabs ? `${entry.session.id}:${tabs.selected}` : undefined
-  if (selectedKey && !opened.has(selectedKey)) setOpened(new Set(opened).add(selectedKey))
   if (!entry) return state.loaded && !state.error ? <NotFound /> : null
   if (entry.discarded) {
     return (
@@ -56,7 +51,7 @@ export function SessionRoute() {
       {/* Every present tab stays mounted (the composer draft survives a switch); only the selected one is shown. */}
       {tabs.tabs.map((t) => (
         <Box key={t.id} role="tabpanel" id={sessionTabPanelId(t.id)} aria-labelledby={sessionTabId(t.id)} hidden={t.id !== tabs.selected} sx={{ height: '100%', minHeight: 0, overflow: 'auto', display: t.id === tabs.selected ? 'block' : 'none' }}>
-          {(!t.lazy || opened.has(`${entry.session.id}:${t.id}`) || t.id === tabs.selected) && t.render(ctx)}
+          {t.render(ctx)}
         </Box>
       ))}
     </Box>
