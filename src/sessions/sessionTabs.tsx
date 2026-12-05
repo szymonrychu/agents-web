@@ -3,6 +3,7 @@ import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import { type ReactNode, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { CanvasPanel } from '../canvas/CanvasPanel'
 import { ChatView } from '../chat/ChatView'
 import { SpecProgressPanel } from '../progress/SpecProgressPanel'
 import { type SpecProgressState, useSpecProgress } from '../progress/useSpecProgress'
@@ -30,6 +31,7 @@ export interface SessionTabDef {
 export const SESSION_TABS: readonly SessionTabDef[] = [
   { id: 'chat', label: 'Chat', render: ({ entry }) => <ChatView session={entry.session} agents={sortedAgents(entry)} /> },
   { id: 'progress', label: 'Progress', present: ({ progress }) => progress.progress !== null, render: ({ progress }) => <SpecProgressPanel state={progress} /> },
+  { id: 'canvas', label: 'Canvas', lazy: true, render: ({ entry }) => <CanvasPanel session={entry.session} /> },
 ]
 
 export interface SessionTabsState {
