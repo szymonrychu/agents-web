@@ -21,6 +21,8 @@ export interface SessionTabDef {
   label: string
   /** Absent means always present. */
   present?: (ctx: SessionTabContext) => boolean
+  /** Mounted only once the tab has been selected (then kept mounted); for tabs that load something heavy, like an iframe. */
+  lazy?: boolean
   render: (ctx: SessionTabContext) => ReactNode
 }
 
