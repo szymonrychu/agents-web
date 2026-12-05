@@ -302,7 +302,7 @@ describe('App', () => {
     // On a phone the session tabs give way to one current-session button (S-55 step 6).
     expect(await screen.findByRole('button', { name: 'Switch session, current alpha' })).toBeTruthy()
     expect(screen.queryByRole('tablist', { name: 'Sessions' })).toBeNull()
-    expect(views()).toEqual(['Chat'])
+    expect(views()).toEqual(['Chat', 'Canvas'])
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
     expect(screen.queryByRole('complementary')).toBeNull()
@@ -578,7 +578,7 @@ describe('session tabs', () => {
     await configure(['orchestrator'])
     mount('/sessions/alpha')
     await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
-    expect(views()).toEqual(['Chat'])
+    expect(views()).toEqual(['Chat', 'Canvas'])
     expect(tasksApi.listTasks).not.toHaveBeenCalled()
   })
 
@@ -587,10 +587,10 @@ describe('session tabs', () => {
     mount('/sessions/alpha')
     await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
     await waitFor(() => expect(tasksApi.listTasks).toHaveBeenCalled())
-    expect(views()).toEqual(['Chat'])
+    expect(views()).toEqual(['Chat', 'Canvas'])
     working()
     act(() => stream.taskOpts!.onEvent({ key: 'T-2' }, { type: 'task_changed', id: '2' }))
-    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress', 'Canvas']))
   })
 
   test('the path /sessions/<slug>/progress selects Progress of that session', async () => {
@@ -621,7 +621,7 @@ describe('session tabs', () => {
     tasksApi.listTasks.mockResolvedValue({ items: [], next_cursor: null })
     act(() => stream.taskOpts!.onEvent({ key: 'T-2' }, { type: 'task_changed', id: '2' }))
     await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
-    expect(views()).toEqual(['Chat'])
+    expect(views()).toEqual(['Chat', 'Canvas'])
   })
 
   test('the composer draft survives a switch to Progress and back', async () => {
@@ -643,7 +643,7 @@ describe('session tabs', () => {
     working()
     const router = mountRouter('/sessions/alpha')
     const strip = await screen.findByRole('tablist', { name: 'Session views' })
-    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress', 'Canvas']))
     expect(screen.getAllByRole('tablist').map((t) => t.getAttribute('aria-label'))).toEqual(['Session views'])
     fireEvent.click(within(strip).getByRole('tab', { name: 'Progress' }))
     await waitFor(() => expect(where(router)).toBe('/sessions/alpha/progress'))
@@ -665,7 +665,7 @@ describe('session tabs resilience', () => {
     tasksApi.listTasks.mockRejectedValue(new Error('taskboard down'))
     const router = mountRouter('/sessions/alpha/progress')
     await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
-    expect(views()).toEqual(['Chat'])
+    expect(views()).toEqual(['Chat', 'Canvas'])
   })
 
   test('a progress load error of one session does not make the next session read as gone', async () => {
