@@ -46,6 +46,20 @@ describe('CanvasPanel', () => {
     expect(h.list).toHaveBeenCalledTimes(2)
   })
 
+  test('an event for a name not yet listed keeps the current view until the refetch lands', async () => {
+    const note = meta('notes', 1, '2026-12-03T10:00:00Z')
+    let release: (a: unknown[]) => void = () => {}
+    h.list.mockResolvedValueOnce([v1])
+    render(<CanvasPanel session={session} />)
+    await waitFor(() => expect(frame().getAttribute('src')).toBe(url(1)))
+    h.list.mockReturnValueOnce(new Promise((r) => { release = r }))
+    h.onEvent?.({ name: 'notes', version: 1, project: 'proj' })
+    await waitFor(() => expect(h.list).toHaveBeenCalledTimes(2))
+    expect(frame().getAttribute('src')).toBe(url(1))
+    release([v1, note])
+    await waitFor(() => expect(screen.getByTitle(/notes/).getAttribute('src')).toBe('/api/v1/projects/proj/artifacts/notes/1'))
+  })
+
   test('the prompt box sends the prefixed text as a user turn', async () => {
     h.post.mockResolvedValue({})
     render(<CanvasPanel session={session} />)

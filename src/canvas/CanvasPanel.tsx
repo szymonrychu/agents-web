@@ -30,6 +30,7 @@ export function CanvasPanel({ session }: { session: SessionView }) {
   useEffect(() => {
     const stream = openStream(eventStreamUrl(id), {
       eventNames: ['artifact'],
+      onOpen: refresh,
       onEvent: (data) => {
         const { name, version } = data as { name: string; version: number }
         refresh()
@@ -43,8 +44,9 @@ export function CanvasPanel({ session }: { session: SessionView }) {
   if (items.length === 0) return <Typography color="text.secondary">No artifacts yet: the agent publishes with the orchestrator_artifact tool.</Typography>
 
   const newest = items.reduce((a, b) => (b.created_at > a.created_at ? b : a))
-  const name = sel.name ?? newest.name
   const names = [...new Set(items.map((i) => i.name))]
+  // An event can name an artifact the refetch has not delivered yet: keep the newest until it lands.
+  const name = sel.name !== undefined && names.includes(sel.name) ? sel.name : newest.name
   const versions = items.filter((i) => i.name === name).sort((a, b) => b.version - a.version)
   const current = versions.find((v) => v.version === sel.version) ?? versions[0]
   const url = artifactUrl(project, name, current.version)
