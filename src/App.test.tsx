@@ -660,17 +660,31 @@ describe('session tabs canvas', () => {
   const configure = () =>
     loadConfig(async () => new Response(JSON.stringify({ backends: [{ id: 'orchestrator', label: 'orchestrator', basePath: '/orchestrator/api/v1' }] })))
 
-  test('Canvas is hidden without an artifact of the session, shown with one', async () => {
+  test('Canvas is hidden when the list holds only another session\'s artifact', async () => {
     await configure()
     canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c2' }])
     mount('/sessions/alpha')
     await waitFor(() => expect(canvasApi.listArtifacts).toHaveBeenCalled())
     await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
     expect(views()).toEqual(['Chat'])
-    cleanup()
+  })
+
+  test('Canvas is shown with an artifact of the session', async () => {
+    await configure()
     canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c1' }])
     mount('/sessions/alpha')
     await waitFor(() => expect(views()).toEqual(['Chat', 'Canvas']))
+  })
+
+  test.each([
+    ['a list without an own artifact', () => canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c2' }])],
+    ['a rejecting list', () => canvasApi.listArtifacts.mockRejectedValue(new Error('canvas down'))],
+  ])('the Canvas path leaves for the session chat path with %s', async (_name, setup) => {
+    await configure()
+    setup()
+    const router = mountRouter('/sessions/alpha/canvas')
+    await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
+    expect(views()).toEqual(['Chat'])
   })
 
   test('Canvas appears after an artifact event of the session', async () => {
