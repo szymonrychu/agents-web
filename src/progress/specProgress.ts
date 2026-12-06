@@ -47,7 +47,8 @@ async function listAllTasks(query: Omit<ListQuery, 'cursor'>): Promise<Task[]> {
 /** The key of a live spec the session is the assignee of (a launched spec has no task of the session yet), or null. */
 async function assignedSpecKey(sessionId: string): Promise<string | null> {
   const { items } = await listSpecs({ assignee_session: sessionId })
-  return items.find((s) => s.status !== 'archived')?.key ?? null
+  const live = items.filter((s) => s.status !== 'archived').sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  return live[0]?.key ?? null
 }
 
 /** The session's spec progress: the spec of its in_progress task, else the spec it is the assignee of, else null. */
