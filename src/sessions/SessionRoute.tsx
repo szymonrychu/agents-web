@@ -50,7 +50,7 @@ export function SessionRoute() {
     )
   }
   if (!tabs) return null
-  const ctx = { entry, progress: tabs.progress }
+  const ctx = { entry, progress: tabs.progress, artifact: tabs.artifact }
   return (
     <Box data-testid="workspace" data-session={entry.session.id} sx={{ flexGrow: 1, minHeight: 0 }}>
       {/* Every present tab stays mounted (the composer draft survives a switch); only the selected one is shown. */}

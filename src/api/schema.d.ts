@@ -4520,17 +4520,23 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** Close Reason */
+            close_reason: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Empty Reason */
+            empty_reason: ("open" | "no_submit" | "rejected" | "shutdown_no_text") | null;
             /** Handoff Text */
             handoff_text: string | null;
             /** Id */
             id: number;
             /** Kind */
             kind: string;
+            /** Phase */
+            phase: string;
             /**
              * Session Id
              * Format: uuid
@@ -4548,15 +4554,21 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** Close Reason */
+            close_reason: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Empty Reason */
+            empty_reason: ("open" | "no_submit" | "rejected" | "shutdown_no_text") | null;
             /** Id */
             id: number;
             /** Kind */
             kind: string;
+            /** Phase */
+            phase: string;
             /**
              * Session Id
              * Format: uuid
@@ -5929,7 +5941,7 @@ export interface components {
             /** Model */
             model?: string | null;
             /** Questions */
-            questions?: ("tasks" | "chat") | null;
+            questions?: ("tasks" | "chat" | "links") | null;
             /** Replicas */
             replicas?: number | null;
             resources?: components["schemas"]["ResourcesOverride"] | null;
@@ -6036,7 +6048,7 @@ export interface components {
             /** Pvc Size */
             pvc_size?: string | null;
             /** Questions */
-            questions?: ("tasks" | "chat") | null;
+            questions?: ("tasks" | "chat" | "links") | null;
             /**
              * Replicas
              * @default 1
@@ -6129,7 +6141,7 @@ export interface components {
             /** Pvc Size */
             pvc_size?: string | null;
             /** Questions */
-            questions?: ("tasks" | "chat") | null;
+            questions?: ("tasks" | "chat" | "links") | null;
             /**
              * Replicas
              * @default 1
@@ -6775,6 +6787,10 @@ export interface components {
             labels: string[];
             /** Last Save At */
             last_save_at: string | null;
+            /** Last Save Reason */
+            last_save_reason: string | null;
+            /** Last Save Result */
+            last_save_result: ("ok" | "failed") | null;
             /** Mounted */
             mounted: number;
             /** Name */
@@ -6911,6 +6927,10 @@ export interface components {
             labels: string[];
             /** Last Save At */
             last_save_at: string | null;
+            /** Last Save Reason */
+            last_save_reason: string | null;
+            /** Last Save Result */
+            last_save_result: ("ok" | "failed") | null;
             /** Mounted */
             mounted: number;
             /** Name */
