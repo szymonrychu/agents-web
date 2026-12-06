@@ -33,6 +33,8 @@ export interface SpecListQuery {
   status?: SpecStatus
   labels?: string[]
   name?: string
+  /** Only specs this session is the assignee of. */
+  assignee_session?: string
   cursor?: string
   limit?: number
 }
@@ -42,6 +44,7 @@ export function listSpecs(opts: SpecListQuery = {}): Promise<SpecPage> {
   if (opts.status) q.set('status', opts.status)
   for (const l of opts.labels ?? []) q.append('label', l)
   if (opts.name) q.set('name', opts.name)
+  if (opts.assignee_session) q.set('assignee_session', opts.assignee_session)
   if (opts.cursor) q.set('cursor', opts.cursor)
   if (opts.limit) q.set('limit', String(opts.limit))
   const s = q.toString()

@@ -326,7 +326,8 @@ export const routes: Fixture[] = [
   // The shell's attention poll asks for waiting tasks only: none wait.
   get(`${BASES.taskboard}/tasks`, (url) =>
     url.searchParams.get('waiting') === 'true' ? { items: [], next_cursor: null } : { items: tasks, next_cursor: null }),
-  get(`${BASES.taskboard}/specs`, { items: specs, next_cursor: null }),
+  // No spec has an assignee session here, so the session Progress lookup finds none.
+  get(`${BASES.taskboard}/specs`, (url) => ({ items: url.searchParams.has('assignee_session') ? [] : specs, next_cursor: null })),
   // Only the known keys answer: any other key falls through to the mock's 404, the unknown-spec case.
   get(/^\/taskboard\/api\/v1\/specs\/S-[12]$/, (url) => specDetail(specs.find((x) => x.key === url.pathname.split('/')[5]) ?? specs[0]!)),
   // Honours the status filter like the real taskboard: open means open, closed means everything else (none here).

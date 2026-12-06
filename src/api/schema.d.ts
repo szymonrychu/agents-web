@@ -3428,6 +3428,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{session_id}/spec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Spec
+         * @description Attach a taskboard spec (S-251): the session becomes the spec's assignee, then the
+         *     rendered spec_start prompt for `trigger` is queued as a message (an internal post, so a
+         *     privileged preset takes it like any orchestrator message).
+         */
+        post: operations["attach_spec_api_v1_sessions__session_id__spec_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{session_id}/terminals": {
         parameters: {
             query?: never;
@@ -3441,6 +3463,31 @@ export interface paths {
          */
         get: operations["list_terminals_api_v1_sessions__session_id__terminals_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/spec-start-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Spec Start Template
+         * @description The template the spec start prompt renders from: the override, else the default.
+         */
+        get: operations["get_spec_start_template_api_v1_settings_spec_start_template_get"];
+        /**
+         * Put Spec Start Template
+         * @description Save the override; an empty template restores the default. A template that does not
+         *     render against the sample context is refused (422).
+         */
+        put: operations["put_spec_start_template_api_v1_settings_spec_start_template_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3880,6 +3927,19 @@ export interface components {
             /** Artifacts */
             artifacts: components["schemas"]["ArtifactMetaOut"][];
         };
+        /**
+         * AttachSpec
+         * @description Attach a taskboard spec to a running session (S-251).
+         */
+        AttachSpec: {
+            /** Spec Key */
+            spec_key: string;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "created" | "approved" | "unblocked";
+        };
         /** AutoCompact */
         AutoCompact: {
             /** Idle Seconds */
@@ -4206,6 +4266,14 @@ export interface components {
             /** Slug */
             slug?: string | null;
             spec?: components["schemas"]["SessionSpec-Input"] | null;
+            /** Spec Key */
+            spec_key?: string | null;
+            /**
+             * Spec Trigger
+             * @default created
+             * @enum {string}
+             */
+            spec_trigger: "created" | "approved" | "unblocked";
         };
         /**
          * CreateTerminal
@@ -5470,7 +5538,7 @@ export interface components {
              * Surface
              * @enum {string}
              */
-            surface: "web_chat_start" | "preset_text" | "init_script" | "archive_name";
+            surface: "web_chat_start" | "preset_text" | "init_script" | "archive_name" | "spec_start";
             /** Template */
             template: string;
         };
@@ -6389,6 +6457,32 @@ export interface components {
             reason: "queue_full" | "session_deleting";
             /** Slug */
             slug: string;
+        };
+        /** SpecAttached */
+        SpecAttached: {
+            /** Message Id */
+            message_id: number;
+            /** Spec Key */
+            spec_key: string;
+        };
+        /** SpecStartTemplateIn */
+        SpecStartTemplateIn: {
+            /** Template */
+            template: string;
+        };
+        /** SpecStartTemplateView */
+        SpecStartTemplateView: {
+            /** Default */
+            default: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "database" | "default";
+            /** Template */
+            template: string;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** StopOut */
         StopOut: {
@@ -9442,7 +9536,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured */
+            /** @description vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured; taskboard_unavailable: `spec_key` is given and the taskboard cannot answer or is not configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -15580,7 +15674,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured */
+            /** @description vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured; taskboard_unavailable: `spec_key` is given and the taskboard cannot answer or is not configured */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -16413,6 +16507,60 @@ export interface operations {
             };
         };
     };
+    attach_spec_api_v1_sessions__session_id__spec_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecAttached"];
+                };
+            };
+            /** @description not_found: no such session */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description session_deleting: the session is being discarded; spec_conflict: the spec changed twice while it was assigned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unknown_spec: the taskboard has no such spec; spec_project_mismatch: the spec belongs to another project than the session */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description taskboard_unavailable: the taskboard is not configured or cannot answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_terminals_api_v1_sessions__session_id__terminals_get: {
         parameters: {
             query?: never;
@@ -16431,6 +16579,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_spec_start_template_api_v1_settings_spec_start_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecStartTemplateView"];
+                };
+            };
+        };
+    };
+    put_spec_start_template_api_v1_settings_spec_start_template_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpecStartTemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecStartTemplateView"];
                 };
             };
             /** @description Validation Error */

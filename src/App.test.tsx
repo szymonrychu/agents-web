@@ -20,7 +20,7 @@ const api = vi.hoisted(() => ({ listSessions: vi.fn(), listAgents: vi.fn(), getM
 const proposals = vi.hoisted(() => ({ listProposals: vi.fn(), getProposal: vi.fn(), reviewProposal: vi.fn() }))
 const stream = vi.hoisted(() => ({ artifactOpts: null as null | StreamOptions, opts: null as null | StreamOptions, taskOpts: null as null | StreamOptions, taskHandlers: [] as StreamOptions[], close: vi.fn() }))
 const tasksApi = vi.hoisted(() => ({ listTasks: vi.fn(), answerDecision: vi.fn() }))
-const specsApi = vi.hoisted(() => ({ getSpec: vi.fn(), listSteps: vi.fn() }))
+const specsApi = vi.hoisted(() => ({ getSpec: vi.fn(), listSteps: vi.fn(), listSpecs: vi.fn<(q?: unknown) => Promise<unknown>>(async () => ({ items: [], next_cursor: null })) }))
 const canvasApi = vi.hoisted(() => ({ listArtifacts: vi.fn() }))
 
 vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), ...api, statusStreamUrl: () => '/api/v1/stream' }))
@@ -359,7 +359,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     const list = screen.getByRole('list', { name: 'Sessions' })
     expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(['alpha2/3 - ctx 40%', 'beta1/1 - ctx 10%'])
-    expect(within(screen.getByRole('region', { name: 'Settings' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Projects'])
+    expect(within(screen.getByRole('region', { name: 'Settings' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Spec prompt', 'Projects'])
     fireEvent.click(within(list).getAllByRole('button')[1])
     await waitFor(() => expect(selectedTab()?.textContent).toContain('beta'))
   })
@@ -369,7 +369,7 @@ describe('App', () => {
     const settings = () => within(screen.getByRole('region', { name: 'Settings' }))
     const first = mount()
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
-    expect(settings().getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Projects'])
+    expect(settings().getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Spec prompt', 'Projects'])
     first.unmount()
     cleanup()
     const backends = [{ id: 'orchestrator', label: 'O', basePath: '/api/v1' }, { id: 'second', label: 'S', basePath: '/second' }]
@@ -377,7 +377,7 @@ describe('App', () => {
     mount()
     const main = screen.getByRole('main')
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
-    expect(settings().getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Second', 'Projects'])
+    expect(settings().getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Spec prompt', 'Second', 'Projects'])
     fireEvent.click(settings().getByRole('button', { name: 'Second' }))
     expect(await within(main).findByText('second page')).toBeTruthy()
   })
@@ -422,7 +422,7 @@ describe('App', () => {
     await waitFor(() => expect(tabs()).toHaveLength(2))
     const main = screen.getByRole('main')
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
-    expect(within(screen.getByRole('region', { name: 'Settings' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Projects'])
+    expect(within(screen.getByRole('region', { name: 'Settings' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sessions', 'Presets', 'Proposals', 'Backups', 'Volumes', 'Spec prompt', 'Projects'])
     fireEvent.click(within(screen.getByRole('region', { name: 'Settings' })).getByRole('button', { name: 'Sessions' }))
     expect(await within(main).findByRole('heading', { name: 'Sessions' })).toBeTruthy()
     // Open selects that session and returns to its workspace.
@@ -769,5 +769,23 @@ describe('ribbon retirement', () => {
       expect(onDisk).not.toContain(gone)
     }
     expect(onDisk).toContain('./ribbon/useSessions.ts')
+  })
+})
+
+describe('App session tabs, spec assignee', () => {
+  const configure = (ids: string[]) =>
+    loadConfig(async () => new Response(JSON.stringify({ backends: ids.map((id) => ({ id, label: id, basePath: `/${id}/api/v1` })) })))
+  beforeEach(() => {
+    specsApi.getSpec.mockResolvedValue(spec({ key: 'S-2', title: 'Tabs spec' }))
+    specsApi.listSteps.mockResolvedValue({ items: [], steps_version: 1 })
+    tasksApi.listTasks.mockResolvedValue({ items: [], next_cursor: null })
+  })
+
+  test('Progress is present for a session that is a spec assignee and has no task', async () => {
+    await configure(['orchestrator', 'taskboard'])
+    specsApi.listSpecs.mockResolvedValue({ items: [spec({ key: 'S-2', status: 'approved', assignee_session: 'c1' })], next_cursor: null })
+    mount('/sessions/alpha')
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
+    expect(specsApi.listSpecs).toHaveBeenCalledWith({ assignee_session: 'c1' })
   })
 })

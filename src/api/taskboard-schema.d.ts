@@ -1928,6 +1928,8 @@ export interface operations {
                 label?: string[] | null;
                 name?: string | null;
                 blocked?: boolean | null;
+                /** @description Only specs this session is the assignee of. */
+                assignee_session?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };

@@ -10,10 +10,10 @@ import { theme } from '../theme'
 import { SpecProgressPanel } from './SpecProgressPanel'
 import { useSpecProgress } from './useSpecProgress'
 
-const api = vi.hoisted(() => ({ listTasks: vi.fn(), getSpec: vi.fn(), listSteps: vi.fn() }))
+const api = vi.hoisted(() => ({ listTasks: vi.fn(), getSpec: vi.fn(), listSteps: vi.fn(), listSpecs: vi.fn() }))
 vi.mock('../tasks/api', async (orig) => ({ ...(await orig<typeof import('../tasks/api')>()), listTasks: api.listTasks, taskStreamUrl: () => '/tb/stream' }))
 vi.mock('../specs/api', async (orig) => ({
-  ...(await orig<typeof import('../specs/api')>()), getSpec: api.getSpec, listSteps: api.listSteps, specStreamUrl: () => '/tb/stream',
+  ...(await orig<typeof import('../specs/api')>()), getSpec: api.getSpec, listSteps: api.listSteps, listSpecs: api.listSpecs, specStreamUrl: () => '/tb/stream',
 }))
 vi.mock('../api/stream', () => ({ openStream: () => ({ close: () => {} }) }))
 
@@ -53,6 +53,7 @@ beforeEach(async () => {
   api.listTasks.mockImplementation(async (q: { spec?: string }) => ({ items: q.spec ? specTasks : working, next_cursor: null }))
   api.getSpec.mockImplementation(async (key: string) => spec({ key, title: 'Progress panel', status: 'approved' }))
   api.listSteps.mockResolvedValue({ items: steps, steps_version: 1 })
+  api.listSpecs.mockResolvedValue({ items: [], next_cursor: null })
 })
 afterEach(() => {
   cleanup()
@@ -69,6 +70,15 @@ describe('SpecProgressPanel', () => {
     expect(panel.closest('[role="group"][aria-disabled="true"]')).not.toBeNull()
     expect(api.listTasks).toHaveBeenCalledWith({ session: 'sess-a', status: 'active', cursor: undefined })
     expect(api.getSpec).not.toHaveBeenCalled()
+  })
+
+  test('shows the spec the session is the assignee of when it has no in_progress task', async () => {
+    api.listTasks.mockImplementation(async (q: { spec?: string }) => ({ items: q.spec ? specTasks : [], next_cursor: null }))
+    api.listSpecs.mockResolvedValue({ items: [spec({ key: 'S-9', status: 'approved', assignee_session: 'sess-a' })], next_cursor: null })
+    mount()
+    expect(await screen.findByRole('link', { name: /S-9/ })).toBeTruthy()
+    expect(api.listSpecs).toHaveBeenCalledWith({ assignee_session: 'sess-a' })
+    expect(api.getSpec).toHaveBeenCalledWith('S-9')
   })
 
   test('follows the session task pages so an in_progress task on a later page is found', async () => {

@@ -8,7 +8,8 @@ export type SessionView = S['SessionView'];
 export type SessionRestartAccepted = S['SessionRestartAccepted'];
 export type SessionSummary = S['SessionSummary'];
 export type SessionSpec = S['SessionSpec-Input'];
-export type CreateSession = S['CreateSession'];
+// The generated type marks the defaulted spec_trigger required; a request may leave it out.
+export type CreateSession = Omit<S['CreateSession'], 'spec_trigger'> & { spec_trigger?: S['CreateSession']['spec_trigger'] };
 export type AgentView = S['AgentView'];
 export type MessageView = S['MessageView'];
 export type MessageAccepted = S['MessageAccepted'];
@@ -28,6 +29,7 @@ export type CopyPreset = S['CopyPreset'];
 export type ScaleRequest = S['ScaleRequest'];
 export type ScaleResult = S['ScaleResult'];
 export type InitScriptsView = S['InitScriptsView'];
+export type SpecStartTemplateView = S['SpecStartTemplateView'];
 export type PermissionModeView = S['PermissionModeView'];
 export type DialogView = S['DialogView'];
 export type DialogAnswer = S['DialogAnswer'];
@@ -184,3 +186,9 @@ export const getMeta = () => request<Meta>('GET', '/meta');
 
 export const eventStreamUrl = (sessionId: string) => `${base()}/sessions/${id(sessionId)}/events/stream`;
 export const statusStreamUrl = () => `${base()}/stream`;
+
+/** The template the spec start prompt renders from: the saved override, else the default. */
+export const getSpecStartTemplate = () => request<SpecStartTemplateView>('GET', '/settings/spec-start-template');
+/** Saves the override; an empty template restores the default; 422 `invalid_template` when it does not render. */
+export const putSpecStartTemplate = (template: string) =>
+  request<SpecStartTemplateView>('PUT', '/settings/spec-start-template', { template });
