@@ -293,6 +293,7 @@ export const routes: Fixture[] = [
   get(sessionPath('messages'), []),
   get(`${O_}/presets`, presets),
   get(`${O_}/projects`, projects),
+  get(new RegExp(`^${O_}/projects/[^/]+/artifacts$`), []),
   get(`${O_}/proposals`, proposals),
   get(`${O_}/meta`, meta),
   get(`${O_}/backups`, backups),
