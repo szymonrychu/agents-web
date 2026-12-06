@@ -1,5 +1,5 @@
-/** Loads what a session is doing on a spec: the spec of its in_progress task(s), the spec's tasks (any agent, plan steps excluded) and its plan steps. */
-import { getSpec, listSteps, type Spec, type Step } from '../specs/api'
+/** Loads what a session is doing on a spec: the spec of its in_progress task(s), else the spec it is the assignee of, the spec's tasks (any agent, plan steps excluded) and its plan steps. */
+import { getSpec, listSpecs, listSteps, type Spec, type Step } from '../specs/api'
 import { listTasks, type ListQuery, type Task } from '../tasks/api'
 
 export interface SpecProgress {
@@ -44,10 +44,17 @@ async function listAllTasks(query: Omit<ListQuery, 'cursor'>): Promise<Task[]> {
   return items
 }
 
-/** The session's spec progress, or null when no in_progress task of the session is on a spec. */
+/** The key of a live spec the session is the assignee of (a launched spec has no task of the session yet), or null. */
+async function assignedSpecKey(sessionId: string): Promise<string | null> {
+  const { items } = await listSpecs({ assignee_session: sessionId })
+  const live = items.filter((s) => s.status !== 'archived').sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  return live[0]?.key ?? null
+}
+
+/** The session's spec progress: the spec of its in_progress task, else the spec it is the assignee of, else null. */
 export async function loadSpecProgress(sessionId: string): Promise<SpecProgress | null> {
   const mine = await listAllTasks({ session: sessionId, status: 'active' })
-  const key = sessionSpecKey(mine)
+  const key = sessionSpecKey(mine) ?? (await assignedSpecKey(sessionId))
   if (key === null) return null
   // The steps endpoint returns the whole plan in one response (StepList has no cursor), so one call is every step.
   const [spec, tasks, steps] = await Promise.all([getSpec(key), listAllTasks({ spec: key, status: 'all' }), listSteps(key)])

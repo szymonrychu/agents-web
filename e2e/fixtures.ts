@@ -285,6 +285,8 @@ const O_ = BASES.orchestrator
 const sessionPath = (tail: string) => new RegExp(`^${O_}/sessions/[^/]+/${tail}$`)
 const idOf = (url: URL) => url.pathname.split('/')[4] ?? ''
 
+const specStartTemplate = { template: 'Start {{ spec_key }}', default: 'Start {{ spec_key }}', source: 'default', updated_at: null }
+
 export const routes: Fixture[] = [
   get(`${O_}/sessions`, sessions),
   get(new RegExp(`^${O_}/sessions/[^/]+$`), (url) => sessions.find((x) => x.id === idOf(url)) ?? sessions[0]),
@@ -298,6 +300,9 @@ export const routes: Fixture[] = [
   get(`${O_}/meta`, meta),
   get(`${O_}/backups`, backups),
   get(`${O_}/backups/cleanup/settings`, cleanup),
+  get(`${O_}/settings/spec-start-template`, specStartTemplate),
+  { method: 'PUT', path: `${O_}/settings/spec-start-template`, body: specStartTemplate },
+  { method: 'POST', path: `${O_}/templates/preview`, body: { rendered: 'preview', error: null, variables: ['spec_key'] } },
 
   get(`${BASES.schedules}/schedules`, schedules),
 
@@ -326,7 +331,8 @@ export const routes: Fixture[] = [
   // The shell's attention poll asks for waiting tasks only: none wait.
   get(`${BASES.taskboard}/tasks`, (url) =>
     url.searchParams.get('waiting') === 'true' ? { items: [], next_cursor: null } : { items: tasks, next_cursor: null }),
-  get(`${BASES.taskboard}/specs`, { items: specs, next_cursor: null }),
+  // No spec has an assignee session here, so the session Progress lookup finds none.
+  get(`${BASES.taskboard}/specs`, (url) => ({ items: url.searchParams.has('assignee_session') ? [] : specs, next_cursor: null })),
   // Only the known keys answer: any other key falls through to the mock's 404, the unknown-spec case.
   get(/^\/taskboard\/api\/v1\/specs\/S-[12]$/, (url) => specDetail(specs.find((x) => x.key === url.pathname.split('/')[5]) ?? specs[0]!)),
   // Honours the status filter like the real taskboard: open means open, closed means everything else (none here).

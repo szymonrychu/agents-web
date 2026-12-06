@@ -895,6 +895,32 @@
         "title": "ArtifactsOut",
         "type": "object"
       },
+      "AttachSpec": {
+        "additionalProperties": false,
+        "description": "Attach a taskboard spec to a running session (S-251).",
+        "properties": {
+          "spec_key": {
+            "pattern": "^S-[0-9]{1,12}$",
+            "title": "Spec Key",
+            "type": "string"
+          },
+          "trigger": {
+            "enum": [
+              "created",
+              "approved",
+              "unblocked"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec_key",
+          "trigger"
+        ],
+        "title": "AttachSpec",
+        "type": "object"
+      },
       "AutoCompact": {
         "additionalProperties": false,
         "properties": {
@@ -1905,6 +1931,28 @@
                 "type": "null"
               }
             ]
+          },
+          "spec_key": {
+            "anyOf": [
+              {
+                "pattern": "^S-[0-9]{1,12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Key"
+          },
+          "spec_trigger": {
+            "default": "created",
+            "enum": [
+              "created",
+              "approved",
+              "unblocked"
+            ],
+            "title": "Spec Trigger",
+            "type": "string"
           }
         },
         "title": "CreateSession",
@@ -5517,7 +5565,8 @@
               "web_chat_start",
               "preset_text",
               "init_script",
-              "archive_name"
+              "archive_name",
+              "spec_start"
             ],
             "title": "Surface",
             "type": "string"
@@ -8414,6 +8463,78 @@
           "reason"
         ],
         "title": "SkippedRecipient",
+        "type": "object"
+      },
+      "SpecAttached": {
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "integer"
+          },
+          "spec_key": {
+            "title": "Spec Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec_key",
+          "message_id"
+        ],
+        "title": "SpecAttached",
+        "type": "object"
+      },
+      "SpecStartTemplateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "SpecStartTemplateIn",
+        "type": "object"
+      },
+      "SpecStartTemplateView": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "database",
+              "default"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "template",
+          "default",
+          "source",
+          "updated_at"
+        ],
+        "title": "SpecStartTemplateView",
         "type": "object"
       },
       "StopOut": {
@@ -15086,7 +15207,7 @@
             "description": "Validation Error"
           },
           "503": {
-            "description": "vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured"
+            "description": "vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured; taskboard_unavailable: `spec_key` is given and the taskboard cannot answer or is not configured"
           }
         },
         "summary": "Create Session",
@@ -24813,7 +24934,7 @@
             "description": "Validation Error"
           },
           "503": {
-            "description": "vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured"
+            "description": "vault_unavailable: the preset has vault references and agents-vault cannot answer or is not configured; taskboard_unavailable: `spec_key` is given and the taskboard cannot answer or is not configured"
           }
         },
         "summary": "Create Session"
@@ -26200,6 +26321,59 @@
         "summary": "Scale Session"
       }
     },
+    "/api/v1/sessions/{session_id}/spec": {
+      "post": {
+        "description": "Attach a taskboard spec (S-251): the session becomes the spec's assignee, then the\nrendered spec_start prompt for `trigger` is queued as a message (an internal post, so a\nprivileged preset takes it like any orchestrator message).",
+        "operationId": "attach_spec_api_v1_sessions__session_id__spec_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecAttached"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not_found: no such session"
+          },
+          "409": {
+            "description": "session_deleting: the session is being discarded; spec_conflict: the spec changed twice while it was assigned"
+          },
+          "422": {
+            "description": "unknown_spec: the taskboard has no such spec; spec_project_mismatch: the spec belongs to another project than the session"
+          },
+          "503": {
+            "description": "taskboard_unavailable: the taskboard is not configured or cannot answer"
+          }
+        },
+        "summary": "Attach Spec"
+      }
+    },
     "/api/v1/sessions/{session_id}/terminals": {
       "get": {
         "description": "Every ready agent's shells, queried concurrently; failing agents are reported, not fatal.",
@@ -26239,6 +26413,62 @@
           }
         },
         "summary": "List Terminals"
+      }
+    },
+    "/api/v1/settings/spec-start-template": {
+      "get": {
+        "description": "The template the spec start prompt renders from: the override, else the default.",
+        "operationId": "get_spec_start_template_api_v1_settings_spec_start_template_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecStartTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Spec Start Template"
+      },
+      "put": {
+        "description": "Save the override; an empty template restores the default. A template that does not\nrender against the sample context is refused (422).",
+        "operationId": "put_spec_start_template_api_v1_settings_spec_start_template_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecStartTemplateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecStartTemplateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Spec Start Template"
       }
     },
     "/api/v1/stream": {
