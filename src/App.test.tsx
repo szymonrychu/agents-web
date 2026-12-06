@@ -18,19 +18,22 @@ import { setViewport } from './test/viewport'
 
 const api = vi.hoisted(() => ({ listSessions: vi.fn(), listAgents: vi.fn(), getMeta: vi.fn(), listPresets: vi.fn(), createSession: vi.fn(), deleteSession: vi.fn(), restartSession: vi.fn() }))
 const proposals = vi.hoisted(() => ({ listProposals: vi.fn(), getProposal: vi.fn(), reviewProposal: vi.fn() }))
-const stream = vi.hoisted(() => ({ opts: null as null | StreamOptions, taskOpts: null as null | StreamOptions, taskHandlers: [] as StreamOptions[], close: vi.fn() }))
+const stream = vi.hoisted(() => ({ artifactOpts: null as null | StreamOptions, opts: null as null | StreamOptions, taskOpts: null as null | StreamOptions, taskHandlers: [] as StreamOptions[], close: vi.fn() }))
 const tasksApi = vi.hoisted(() => ({ listTasks: vi.fn(), answerDecision: vi.fn() }))
 const specsApi = vi.hoisted(() => ({ getSpec: vi.fn(), listSteps: vi.fn() }))
+const canvasApi = vi.hoisted(() => ({ listArtifacts: vi.fn() }))
 
 vi.mock('./api/client', async (orig) => ({ ...(await orig<typeof import('./api/client')>()), ...api, statusStreamUrl: () => '/api/v1/stream' }))
 vi.mock('./proposals/api', () => proposals)
 vi.mock('./tasks/api', async (orig) => ({ ...(await orig<typeof import('./tasks/api')>()), ...tasksApi }))
 vi.mock('./specs/api', async (orig) => ({ ...(await orig<typeof import('./specs/api')>()), ...specsApi }))
+vi.mock('./canvas/api', async (orig) => ({ ...(await orig<typeof import('./canvas/api')>()), ...canvasApi }))
 vi.mock('./api/stream', async (orig) => ({
   ...(await orig<typeof import('./api/stream')>()),
   openStream: (_url: string, opts: StreamOptions) => {
     // The chat view opens its own stream; keep the session status stream.
     if (opts.eventNames?.includes('session_status')) stream.opts = opts
+    if (opts.eventNames?.includes('artifact')) stream.artifactOpts = opts
     if (opts.eventNames?.includes('task_changed')) {
       // several views listen (attention, session tabs): an event reaches all of them
       stream.taskHandlers.push(opts)
@@ -51,7 +54,7 @@ const summary = (o: Partial<SessionView['summary']> = {}): SessionView['summary'
   auto_compact_pct: 80, context_pct_max: 40, attention_agents: 0, auth_failed_agents: 0, bootstrap_failed_agents: 0, bootstrap_failures: [], start_state: 'ready', permission_unavailable_agents: 0, failed: 0, oldest_queued_at: null, queued: 0, ready: 2, ready_with_session: 2, replicas: 3, state: 'working', ...o,
 })
 const session = (id: string, slug: string, s: Partial<SessionView['summary']> = {}): SessionView =>
-  ({ backup: { entries: [], workdir: false, transcripts: false, reason: 'no_session_cache', last_transcripts_backup: null }, created_at: '2026-01-01T00:00:00Z', desired: 'active', generation: 1, id, observed_generation: 1, slug, spec: {} as SessionView['spec'], status: {}, summary: summary(s) }) as unknown as SessionView
+  ({ backup: { entries: [], workdir: false, transcripts: false, reason: 'no_session_cache', last_transcripts_backup: null }, created_at: '2026-01-01T00:00:00Z', desired: 'active', generation: 1, id, observed_generation: 1, project: 'proj', slug, spec: {} as SessionView['spec'], status: {}, summary: summary(s) }) as unknown as SessionView
 const agent = (id: string, ordinal: number): AgentView => ({
   context: { used_percentage: 25, used_tokens: 1, window_tokens: 4 }, current_turn_id: null, free_since: null, gone: false, id, ordinal, leader: false, context_pct: null, peers: 0, pod_name: `alpha-${ordinal}`, ready: true, state: 'busy', attention: null, bootstrap: null, bootstrap_failure: null,
 })
@@ -103,6 +106,7 @@ beforeEach(() => {
   localStorage.clear()
   setViewport(1400)
   stream.opts = null
+  stream.artifactOpts = null
   stream.taskOpts = null
   stream.taskHandlers = []
   api.listSessions.mockResolvedValue([session('c2', 'beta', { state: 'waiting', ready: 1, replicas: 1, context_pct_max: 10 }), session('c1', 'alpha')])
@@ -110,6 +114,7 @@ beforeEach(() => {
   api.getMeta.mockResolvedValue(meta())
   api.listPresets.mockResolvedValue(PRESETS)
   proposals.listProposals.mockResolvedValue([])
+  canvasApi.listArtifacts.mockResolvedValue([])
   // the review dialog fetches the full view of the proposal it shows
   proposals.getProposal.mockImplementation(async (id: number) => ((await proposals.listProposals('active')) as { id: number }[]).find((p) => p.id === id))
 })
@@ -302,7 +307,7 @@ describe('App', () => {
     // On a phone the session tabs give way to one current-session button (S-55 step 6).
     expect(await screen.findByRole('button', { name: 'Switch session, current alpha' })).toBeTruthy()
     expect(screen.queryByRole('tablist', { name: 'Sessions' })).toBeNull()
-    expect(views()).toEqual(['Chat', 'Canvas'])
+    expect(views()).toEqual(['Chat'])
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
     expect(screen.queryByRole('complementary')).toBeNull()
@@ -578,7 +583,7 @@ describe('session tabs', () => {
     await configure(['orchestrator'])
     mount('/sessions/alpha')
     await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
-    expect(views()).toEqual(['Chat', 'Canvas'])
+    expect(views()).toEqual(['Chat'])
     expect(tasksApi.listTasks).not.toHaveBeenCalled()
   })
 
@@ -587,10 +592,10 @@ describe('session tabs', () => {
     mount('/sessions/alpha')
     await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
     await waitFor(() => expect(tasksApi.listTasks).toHaveBeenCalled())
-    expect(views()).toEqual(['Chat', 'Canvas'])
+    expect(views()).toEqual(['Chat'])
     working()
     act(() => stream.taskOpts!.onEvent({ key: 'T-2' }, { type: 'task_changed', id: '2' }))
-    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress', 'Canvas']))
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
   })
 
   test('the path /sessions/<slug>/progress selects Progress of that session', async () => {
@@ -621,7 +626,7 @@ describe('session tabs', () => {
     tasksApi.listTasks.mockResolvedValue({ items: [], next_cursor: null })
     act(() => stream.taskOpts!.onEvent({ key: 'T-2' }, { type: 'task_changed', id: '2' }))
     await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
-    expect(views()).toEqual(['Chat', 'Canvas'])
+    expect(views()).toEqual(['Chat'])
   })
 
   test('the composer draft survives a switch to Progress and back', async () => {
@@ -643,11 +648,66 @@ describe('session tabs', () => {
     working()
     const router = mountRouter('/sessions/alpha')
     const strip = await screen.findByRole('tablist', { name: 'Session views' })
-    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress', 'Canvas']))
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Progress']))
     expect(screen.getAllByRole('tablist').map((t) => t.getAttribute('aria-label'))).toEqual(['Session views'])
     fireEvent.click(within(strip).getByRole('tab', { name: 'Progress' }))
     await waitFor(() => expect(where(router)).toBe('/sessions/alpha/progress'))
     expect(await screen.findByRole('tabpanel', { name: 'Progress' })).toBeTruthy()
+  })
+})
+
+describe('session tabs canvas', () => {
+  const configure = () =>
+    loadConfig(async () => new Response(JSON.stringify({ backends: [{ id: 'orchestrator', label: 'orchestrator', basePath: '/orchestrator/api/v1' }] })))
+
+  test('Canvas is hidden when the list holds only another session\'s artifact', async () => {
+    await configure()
+    canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c2' }])
+    mount('/sessions/alpha')
+    await waitFor(() => expect(canvasApi.listArtifacts).toHaveBeenCalled())
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    expect(views()).toEqual(['Chat'])
+  })
+
+  test('Canvas is shown with an artifact of the session', async () => {
+    await configure()
+    canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c1' }])
+    mount('/sessions/alpha')
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Canvas']))
+  })
+
+  test.each([
+    ['a list without an own artifact', () => canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c2' }])],
+    ['a rejecting list', () => canvasApi.listArtifacts.mockRejectedValue(new Error('canvas down'))],
+  ])('the Canvas path leaves for the session chat path with %s', async (_name, setup) => {
+    await configure()
+    setup()
+    const router = mountRouter('/sessions/alpha/canvas')
+    await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
+    expect(views()).toEqual(['Chat'])
+  })
+
+  test('Canvas appears after an artifact event of the session', async () => {
+    await configure()
+    mount('/sessions/alpha')
+    await waitFor(() => expect(stream.artifactOpts).not.toBeNull())
+    await waitFor(() => expect(canvasApi.listArtifacts).toHaveBeenCalledTimes(1))
+    expect(views()).toEqual(['Chat'])
+    canvasApi.listArtifacts.mockResolvedValue([{ name: 'r', version: 1, session_id: 'c1' }])
+    act(() => stream.artifactOpts!.onEvent({ name: 'r', version: 1 }, { type: 'artifact', id: '1' }))
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Canvas']))
+  })
+
+  test('the Canvas path is not bounced to Chat before the artifact list loads', async () => {
+    await configure()
+    let release: (v: unknown) => void = () => {}
+    canvasApi.listArtifacts.mockReturnValue(new Promise((r) => (release = r)))
+    const router = mountRouter('/sessions/alpha/canvas')
+    await within(screen.getByRole('main')).findByRole('heading', { name: 'alpha' })
+    expect(where(router)).toBe('/sessions/alpha/canvas')
+    release([{ name: 'r', version: 1, session_id: 'c1' }])
+    await waitFor(() => expect(views()).toEqual(['Chat', 'Canvas']))
+    expect(where(router)).toBe('/sessions/alpha/canvas')
   })
 })
 
@@ -665,7 +725,7 @@ describe('session tabs resilience', () => {
     tasksApi.listTasks.mockRejectedValue(new Error('taskboard down'))
     const router = mountRouter('/sessions/alpha/progress')
     await waitFor(() => expect(where(router)).toBe('/sessions/alpha'))
-    expect(views()).toEqual(['Chat', 'Canvas'])
+    expect(views()).toEqual(['Chat'])
   })
 
   test('a progress load error of one session does not make the next session read as gone', async () => {

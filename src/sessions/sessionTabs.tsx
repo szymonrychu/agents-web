@@ -1,9 +1,10 @@
-/** The tabs of one session (Chat, Progress): a typed registry, the URL-selected state and the strip shown in the top bar. */
+/** The tabs of one session (Chat, Progress, Canvas): a typed registry, the URL-selected state and the strip shown in the top bar. */
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import { type ReactNode, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { CanvasPanel } from '../canvas/CanvasPanel'
+import { type OwnArtifactState, useOwnArtifact } from '../canvas/useOwnArtifact'
 import { ChatView } from '../chat/ChatView'
 import { SpecProgressPanel } from '../progress/SpecProgressPanel'
 import { type SpecProgressState, useSpecProgress } from '../progress/useSpecProgress'
@@ -14,6 +15,7 @@ import { sessionPath } from './paths'
 export interface SessionTabContext {
   entry: SessionEntry
   progress: SpecProgressState
+  artifact: OwnArtifactState
 }
 
 export interface SessionTabDef {
@@ -31,7 +33,7 @@ export interface SessionTabDef {
 export const SESSION_TABS: readonly SessionTabDef[] = [
   { id: 'chat', label: 'Chat', render: ({ entry }) => <ChatView session={entry.session} agents={sortedAgents(entry)} /> },
   { id: 'progress', label: 'Progress', present: ({ progress }) => progress.progress !== null, render: ({ progress }) => <SpecProgressPanel state={progress} /> },
-  { id: 'canvas', label: 'Canvas', lazy: true, render: ({ entry }) => <CanvasPanel session={entry.session} /> },
+  { id: 'canvas', label: 'Canvas', present: ({ artifact }) => artifact.has, lazy: true, render: ({ entry }) => <CanvasPanel session={entry.session} /> },
 ]
 
 export interface SessionTabsState {
@@ -39,6 +41,7 @@ export interface SessionTabsState {
   tabs: SessionTabDef[]
   selected: string
   progress: SpecProgressState
+  artifact: OwnArtifactState
 }
 
 /**
@@ -49,18 +52,19 @@ export interface SessionTabsState {
  */
 export function useSessionTabs(entry: SessionEntry | undefined, segment: string | undefined): SessionTabsState | undefined {
   const progress = useSpecProgress(entry?.session.id)
+  const artifact = useOwnArtifact(entry?.session)
   const navigate = useNavigate()
   const { search } = useLocation()
-  const ctx = entry ? { entry, progress } : undefined
+  const ctx = entry ? { entry, progress, artifact } : undefined
   const tabs = ctx ? SESSION_TABS.filter((t) => t.present?.(ctx) ?? true) : []
   const requested = SESSION_TABS.slice(1).find((t) => t.id === segment)
   const selected = tabs.find((t) => t === requested)?.id ?? SESSION_TABS[0].id
   const slug = entry?.session.slug
-  const gone = requested !== undefined && requested.id !== selected && progress.loaded
+  const gone = requested !== undefined && requested.id !== selected && progress.loaded && artifact.loaded
   useEffect(() => {
     if (gone && slug) navigate(sessionPath(slug, search), { replace: true })
   }, [gone, slug, search, navigate])
-  return entry ? { tabs, selected, progress } : undefined
+  return entry ? { tabs, selected, progress, artifact } : undefined
 }
 
 /** The DOM ids that link a tab to its panel (aria-controls / aria-labelledby). */

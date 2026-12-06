@@ -30,7 +30,7 @@ vi.mock('../api/client', async (orig) => ({
 const TS = '2026-11-01T10:00:00Z'
 const view = (o: Partial<VolumeView> = {}): VolumeView => ({
   id: '11111111-1111-4111-8111-111111111111', name: 'data', projects: ['alpha'], description: 'shared data', labels: [], exclude: [], size: '10Gi',
-  storage_class: 'rwx-fast', state: 'ready', state_reason: null, attachments: 2, mounted: 0, current_version: null, content_version: null, last_save_at: TS, created_at: TS, ...o,
+  storage_class: 'rwx-fast', state: 'ready', state_reason: null, attachments: 2, mounted: 0, current_version: null, content_version: null, last_save_at: TS, last_save_reason: null, last_save_result: null, created_at: TS, ...o,
 })
 const detail = (o: Partial<VolumeDetail> = {}): VolumeDetail => ({
   ...view(), presets: [{ preset_id: 'p1', preset_name: 'builder', mode: 'rw', mount_path: '/volumes/data', backup_restore: true }], claims: [],
