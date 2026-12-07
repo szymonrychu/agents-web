@@ -260,8 +260,8 @@ const projectSummary: ProjectSummary[] = [
 ]
 const specQueue: Taskboard['schemas']['SpecQueue'] = {
   projects: [
-    { items: [], max_active_sessions: null, max_usage_pct: null, enabled: false, project: 'default', state: 'off' },
-    { items: [], max_active_sessions: null, max_usage_pct: null, enabled: false, project: 'long-project', state: 'off' },
+    { items: [], max_active_sessions: null, max_usage_pct: null, enabled: false, preset_id: null, project: 'default', state: 'off' },
+    { items: [], max_active_sessions: null, max_usage_pct: null, enabled: false, preset_id: null, project: 'long-project', state: 'off' },
   ],
 }
 
@@ -285,8 +285,6 @@ const O_ = BASES.orchestrator
 const sessionPath = (tail: string) => new RegExp(`^${O_}/sessions/[^/]+/${tail}$`)
 const idOf = (url: URL) => url.pathname.split('/')[4] ?? ''
 
-const specStartTemplate = { template: 'Start {{ spec_key }}', default: 'Start {{ spec_key }}', source: 'default', updated_at: null }
-
 export const routes: Fixture[] = [
   get(`${O_}/sessions`, sessions),
   get(new RegExp(`^${O_}/sessions/[^/]+$`), (url) => sessions.find((x) => x.id === idOf(url)) ?? sessions[0]),
@@ -300,8 +298,6 @@ export const routes: Fixture[] = [
   get(`${O_}/meta`, meta),
   get(`${O_}/backups`, backups),
   get(`${O_}/backups/cleanup/settings`, cleanup),
-  get(`${O_}/settings/spec-start-template`, specStartTemplate),
-  { method: 'PUT', path: `${O_}/settings/spec-start-template`, body: specStartTemplate },
   { method: 'POST', path: `${O_}/templates/preview`, body: { rendered: 'preview', error: null, variables: ['spec_key'] } },
 
   get(`${BASES.schedules}/schedules`, schedules),

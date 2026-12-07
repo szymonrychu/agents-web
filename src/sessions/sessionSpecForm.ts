@@ -68,6 +68,7 @@ export interface FormValues {
   initScripts: string[]
   /** Jinja template delivered as the session's first turn, before the session, webhook, chat or cron prompts. */
   startPrompt: string
+  specStartPrompt: string
   maxAttempts: string
   autoCompact: string
   cpuRequest: string
@@ -153,7 +154,7 @@ export const RUNAWAY_FIELDS = [
 
 
 /** What the user set: a spec key, with the four resource fields counting as one `resources` key. */
-export type SetKey = 'replicas' | 'maxReplicas' | 'static' | 'model' | 'effort' | 'peers' | 'workdir' | 'pvcSize' | 'env' | 'anyMcp' | 'anyMcpSources' | 'initScripts' | 'startPrompt' | 'maxAttempts' | 'autoCompact' | 'resources' | 'hookUrl' | 'image' | WrapperField | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | 'quotaSevenDaySoft' | (typeof RUNAWAY_FIELDS)[number]['field'] | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile' | 'questions'
+export type SetKey = 'replicas' | 'maxReplicas' | 'static' | 'model' | 'effort' | 'peers' | 'workdir' | 'pvcSize' | 'env' | 'anyMcp' | 'anyMcpSources' | 'initScripts' | 'startPrompt' | 'maxAttempts' | 'autoCompact' | 'resources' | 'hookUrl' | 'image' | WrapperField | 'autocloseAfter' | 'inactivityReminder' | 'inactivityClose' | 'quotaFiveHour' | 'quotaSevenDay' | 'quotaSevenDaySoft' | (typeof RUNAWAY_FIELDS)[number]['field'] | 'reuseRunningAgent' | 'sessionMessaging' | 'kubeClusterAccess' | 'kubeNamespaceAccess' | 'docker' | 'volumes' | 'handoffProfile' | 'questions' | 'specStartPrompt'
 
 /** Form values together with the fields that are set (the ones a save writes to the preset). */
 export interface FormState {
@@ -174,7 +175,7 @@ export function blankValues(meta: Meta | null): FormValues {
   const d = meta?.defaults
   return {
     name: '', replicas: d ? String(d.replicas) : '', maxReplicas: '', static: false, model: d?.model ?? '', effort: d?.effort ?? '', peers: true, workdir: d?.workdir ?? 'workdir',
-    pvcSize: d?.pvc_size ?? '', env: [], anyMcp: d && Object.keys(d.any_mcp_config).length > 0 ? JSON.stringify(d.any_mcp_config, null, 2) : '', anyMcpSources: [], initScripts: [], startPrompt: '',
+    pvcSize: d?.pvc_size ?? '', env: [], anyMcp: d && Object.keys(d.any_mcp_config).length > 0 ? JSON.stringify(d.any_mcp_config, null, 2) : '', anyMcpSources: [], initScripts: [], startPrompt: '', specStartPrompt: '',
     maxAttempts: d ? String(d.max_attempts) : '', autoCompact: d ? String(d.auto_compact_pct) : '',
     cpuRequest: d?.resources.requests.cpu ?? '', cpuLimit: d?.resources.limits.cpu ?? '',
     memRequest: d?.resources.requests.memory ?? '', memLimit: d?.resources.limits.memory ?? '', hookUrl: '', image: '',
@@ -198,7 +199,7 @@ export function setKeyOf(field: keyof FormValues): SetKey | null {
 export function stateFromPreset(meta: Meta | null, name: string, spec: Partial<SessionSpec>): FormState {
   const values = { ...blankValues(meta), name }
   const setKeys = new Set<SetKey>()
-  const text = (key: SetKey, field: 'model' | 'effort' | 'workdir' | 'pvcSize' | 'hookUrl' | 'image' | 'startPrompt', stored: string | null | undefined) => {
+  const text = (key: SetKey, field: 'model' | 'effort' | 'workdir' | 'pvcSize' | 'hookUrl' | 'image' | 'startPrompt' | 'specStartPrompt', stored: string | null | undefined) => {
     if (stored === null || stored === undefined) return
     values[field] = stored
     setKeys.add(key)
@@ -250,6 +251,7 @@ export function stateFromPreset(meta: Meta | null, name: string, spec: Partial<S
   text('hookUrl', 'hookUrl', spec.discard_hook_url)
   text('image', 'image', spec.image)
   text('startPrompt', 'startPrompt', spec.start_prompt)
+  text('specStartPrompt', 'specStartPrompt', spec.spec_start_prompt)
   num('autocloseAfter', 'autocloseAfter', spec.autoclose_after_seconds)
   num('inactivityReminder', 'inactivityReminder', spec.inactivity?.reminder_seconds)
   num('inactivityClose', 'inactivityClose', spec.inactivity?.close_seconds)
@@ -499,7 +501,7 @@ export function pairs(cpu: string, memory: string): Record<string, string> {
 /** Spec paths each set-key owns: a save rewrites exactly these and passes every other stored key through. */
 const OWNED_PATHS: Record<SetKey, string[]> = {
   replicas: ['replicas'], maxReplicas: ['max_replicas'], static: ['static'], model: ['model'], effort: ['effort'], peers: ['peers'], workdir: ['workdir'], pvcSize: ['pvc_size'],
-  env: ['env'], anyMcp: ['any_mcp_config'], anyMcpSources: ['any_mcp_sources'], initScripts: ['init_scripts'], startPrompt: ['start_prompt'], maxAttempts: ['max_attempts'],
+  env: ['env'], anyMcp: ['any_mcp_config'], anyMcpSources: ['any_mcp_sources'], initScripts: ['init_scripts'], startPrompt: ['start_prompt'], specStartPrompt: ['spec_start_prompt'], maxAttempts: ['max_attempts'],
   autoCompact: ['auto_compact_pct'], resources: ['resources.requests.cpu', 'resources.requests.memory', 'resources.limits.cpu', 'resources.limits.memory'],
   hookUrl: ['discard_hook_url'], image: ['image'], autocloseAfter: ['autoclose_after_seconds'], inactivityReminder: ['inactivity.reminder_seconds'], inactivityClose: ['inactivity.close_seconds'],
   quotaFiveHour: ['usage_quota.five_hour_pct'], quotaSevenDay: ['usage_quota.seven_day_pct'], quotaSevenDaySoft: ['usage_quota.seven_day_soft_pct'], reuseRunningAgent: ['reuse_running_agent'], sessionMessaging: ['session_messaging'],
@@ -587,6 +589,7 @@ function sparsePresetSpec(v: FormValues, setKeys: ReadonlySet<SetKey>): Partial<
   if (setKeys.has('hookUrl')) spec.discard_hook_url = str(v.hookUrl)
   if (setKeys.has('image')) spec.image = str(v.image)
   if (setKeys.has('startPrompt')) spec.start_prompt = str(v.startPrompt)
+  if (setKeys.has('specStartPrompt')) spec.spec_start_prompt = v.specStartPrompt.trim() === '' ? null : v.specStartPrompt
   if (setKeys.has('autocloseAfter')) spec.autoclose_after_seconds = int(v.autocloseAfter)
   const reminder = setKeys.has('inactivityReminder') ? int(v.inactivityReminder) : undefined
   const close = setKeys.has('inactivityClose') ? int(v.inactivityClose) : undefined

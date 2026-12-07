@@ -41,7 +41,6 @@ import { volumesMenu } from '../volumes/menu'
 import { vaultMenu } from '../vault/menu'
 import { mindmapMenu } from '../mindmap/menu'
 import { projectsMenu } from '../projects/menu'
-import { specStartMenu } from '../specstart/menu'
 import { PresetsPage } from '../presets/PresetsPage'
 
 export interface MenuEntry {
@@ -63,7 +62,6 @@ export const BACKEND_MENUS: Record<string, MenuEntry[]> = {
     backupsMenu,
     volumesMenu,
     projectsMenu,
-    specStartMenu,
   ],
   taskboard: [tasksMenu, specsMenu, approvalsMenu],
   webhooks: [webhooksMenu],

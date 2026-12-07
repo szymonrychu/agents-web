@@ -28,6 +28,7 @@ export const PRESET_FORM_FIELDS: Record<string, string> = {
   any_mcp_sources: 'any-mcp plugin 1',
   init_scripts: 'Init script 1',
   start_prompt: 'Start prompt',
+  spec_start_prompt: 'Spec prompt',
   max_attempts: 'Max attempts',
   auto_compact_pct: 'Auto-compact percent',
   'resources.requests': 'CPU request',

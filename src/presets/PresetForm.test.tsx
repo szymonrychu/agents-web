@@ -797,6 +797,27 @@ describe('PresetForm', () => {
     }
   })
 
+  test('spec prompt: saved as spec_start_prompt, empty saves null, stored value loads', async () => {
+    api.createPreset.mockResolvedValue(preset())
+    wrap(<PresetForm open {...noop} />)
+    await ready()
+    expect(screen.getByText('Delivered as the first turn when a spec is started with this preset. Empty uses the built-in default.')).toBeTruthy()
+    await replace('Name', 's')
+    await setEditorText('Spec prompt', 'Start {{ spec_key }}')
+    await userEvent.click(button('Create'))
+    await waitFor(() => expect(api.createPreset).toHaveBeenCalledTimes(1))
+    expect(api.createPreset.mock.calls[0][0].spec.spec_start_prompt).toBe('Start {{ spec_key }}')
+    cleanup()
+    api.updatePreset.mockResolvedValue(preset())
+    wrap(<PresetForm open preset={preset({ spec: { spec_start_prompt: 'stored' } as PresetView['spec'] })} {...noop} />)
+    await ready()
+    expect(await editorText('Spec prompt')).toBe('stored')
+    await setEditorText('Spec prompt', '')
+    await userEvent.click(button('Save'))
+    await waitFor(() => expect(api.updatePreset).toHaveBeenCalledTimes(1))
+    expect(api.updatePreset.mock.calls[0][1].spec.spec_start_prompt).toBeNull()
+  })
+
   test('hooks come from the /meta events and a rule violation blocks Save', async () => {
     wrap(<PresetForm open {...noop} />)
     await ready()
