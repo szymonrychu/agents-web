@@ -17,7 +17,6 @@
  *   44 Approvals (agents-taskboard, top-level: the entry leads to /approvals)
  *   45 Backups   (orchestrator, named, versioned S3 backups)
  *   46 Volumes   (orchestrator, project-labelled shared storage)
- *   47 Spec prompt (orchestrator, spec start prompt template)
  *   50 Usage (agents-usage)
  *   55 History (agents-history)
  *   60 Devices (agents-app-connector admin API)

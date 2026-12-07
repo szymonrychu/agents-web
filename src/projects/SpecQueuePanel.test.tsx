@@ -97,6 +97,22 @@ describe('SpecQueuePanel', () => {
     await waitFor(() => expect(api.putAutostart).toHaveBeenLastCalledWith('alpha', { max_active_sessions: 2, max_usage_pct: 80, preset_id: null }))
   })
 
+  test('the foreign-preset warning shows only after a successful load, not while loading or on error', async () => {
+    let release: (list: { id: string; name: string }[]) => void = () => {}
+    presetApi.listPresets.mockReturnValue(new Promise((resolve) => { release = resolve }))
+    const { unmount } = mount()
+    await screen.findByRole('combobox', { name: 'Default preset' })
+    expect(screen.queryByText('Stored preset is not in this project')).toBeNull()
+    release([{ id: 'other', name: 'Other' }])
+    expect(await screen.findByText('Stored preset is not in this project')).toBeTruthy()
+    unmount()
+    presetApi.listPresets.mockRejectedValue(new Error('boom'))
+    mount()
+    expect(await screen.findByText('Started specs use this preset')).toBeTruthy()
+    await waitFor(() => expect(presetApi.listPresets).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('Stored preset is not in this project')).toBeNull()
+  })
+
   test.each([
     ['no_preset', 'no default preset - pick one'],
     ['preset_not_found', 'default preset not found - pick another'],

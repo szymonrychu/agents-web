@@ -43,13 +43,21 @@ const stateText = (q: ProjectQueue) => (!q.enabled && q.state === 'off' && q.max
 /** The project's default preset: a select over the presets of that project, plus None. */
 function DefaultPresetSelect({ project, value, disabled, onChange }: { project: string; value: string | null; disabled: boolean; onChange: (presetId: string | null) => void }) {
   const [presets, setPresets] = useState<PresetView[]>([])
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
   useEffect(() => {
     let cancelled = false
-    listPresets(project).then((list) => !cancelled && setPresets(list)).catch(() => {})
+    listPresets(project)
+      .then((list) => {
+        if (cancelled) return
+        setPresets(list)
+        setLoadedFor(project)
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [project])
+  const loaded = loadedFor === project
   const known = value !== null && presets.some((p) => p.id === value)
   return (
     <TextField
@@ -58,7 +66,7 @@ function DefaultPresetSelect({ project, value, disabled, onChange }: { project: 
       label="Default preset"
       value={known ? value : ''}
       disabled={disabled}
-      helperText={value !== null && !known ? 'Stored preset is not in this project' : 'Started specs use this preset'}
+      helperText={loaded && value !== null && !known ? 'Stored preset is not in this project' : 'Started specs use this preset'}
       sx={{ minWidth: 200 }}
       onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
     >
