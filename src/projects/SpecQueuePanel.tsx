@@ -44,6 +44,7 @@ const stateText = (q: ProjectQueue) => (!q.enabled && q.state === 'off' && q.max
 function DefaultPresetSelect({ project, value, disabled, onChange }: { project: string; value: string | null; disabled: boolean; onChange: (presetId: string | null) => void }) {
   const [presets, setPresets] = useState<PresetView[]>([])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<{ project: string; error: Error } | null>(null)
   useEffect(() => {
     let cancelled = false
     listPresets(project)
@@ -52,25 +53,31 @@ function DefaultPresetSelect({ project, value, disabled, onChange }: { project: 
         setPresets(list)
         setLoadedFor(project)
       })
-      .catch(() => {})
+      .catch((e) => {
+        if (!cancelled) setLoadError({ project, error: asError(e) })
+      })
     return () => {
       cancelled = true
     }
   }, [project])
   const loaded = loadedFor === project
   const known = value !== null && presets.some((p) => p.id === value)
+  const failed = loadError !== null && loadError.project === project ? loadError.error : null
+  const unverified = failed !== null && value !== null
   return (
     <TextField
       select
       size="small"
       label="Default preset"
-      value={known ? value : ''}
+      value={known || unverified ? value : ''}
       disabled={disabled}
-      helperText={loaded && value !== null && !known ? 'Stored preset is not in this project' : 'Started specs use this preset'}
+      error={failed !== null}
+      helperText={failed !== null ? `Could not load presets: ${failed.message}` : loaded && value !== null && !known ? 'Stored preset is not in this project' : 'Started specs use this preset'}
       sx={{ minWidth: 200 }}
       onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
     >
       <MenuItem value="">None</MenuItem>
+      {unverified && <MenuItem value={value}>Stored preset (list unavailable)</MenuItem>}
       {presets.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
     </TextField>
   )

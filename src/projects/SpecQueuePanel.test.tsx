@@ -108,9 +108,17 @@ describe('SpecQueuePanel', () => {
     unmount()
     presetApi.listPresets.mockRejectedValue(new Error('boom'))
     mount()
-    expect(await screen.findByText('Started specs use this preset')).toBeTruthy()
-    await waitFor(() => expect(presetApi.listPresets).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('Could not load presets: boom')).toBeTruthy()
     expect(screen.queryByText('Stored preset is not in this project')).toBeNull()
+  })
+
+  test('a failed preset load shows the error and not None for the stored preset', async () => {
+    presetApi.listPresets.mockRejectedValue(new Error('boom'))
+    mount()
+    expect(await screen.findByText('Could not load presets: boom')).toBeTruthy()
+    const select = screen.getByRole('combobox', { name: 'Default preset' })
+    expect(select.textContent).toBe('Stored preset (list unavailable)')
+    expect(select.textContent).not.toBe('None')
   })
 
   test.each([
