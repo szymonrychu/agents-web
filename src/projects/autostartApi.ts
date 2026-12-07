@@ -13,6 +13,8 @@ export interface AutostartLimits {
   max_usage_pct: number | null
   /** Omitted keeps the stored value; the limits are kept when it is false. */
   enabled?: boolean
+  /** Omitted keeps the stored default preset; null clears it. */
+  preset_id?: string | null
 }
 
 const id = encodeURIComponent
@@ -25,6 +27,8 @@ export const STATE_TEXT: Record<AutostartState, string> = {
   usage_high: 'usage above limit',
   usage_refused: 'usage refused by orchestrator, retrying',
   orchestrator_unavailable: 'orchestrator unavailable, retrying',
+  no_preset: 'no default preset - pick one',
+  preset_not_found: 'default preset not found - pick another',
   ready: 'autostart on',
   idle: 'autostart on - queue empty',
 }

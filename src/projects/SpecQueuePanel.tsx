@@ -2,13 +2,15 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import MenuItem from '@mui/material/MenuItem'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
-import { ApiError } from '../api/client'
+import { ApiError, listPresets } from '../api/client'
+import type { PresetView } from '../api/client'
 import { useProjectPath } from '../backends/paths'
 import { specPath } from '../specs/paths'
 import { formatAge, useNow } from '../chat/agentAge'
@@ -24,7 +26,7 @@ import type { ProjectQueue, QueueItem } from './autostartApi'
 const POLL_MS = 10_000
 const CHANGED = 'changed meanwhile, reloaded'
 
-const OFF = (project: string): ProjectQueue => ({ project, max_active_sessions: null, max_usage_pct: null, enabled: false, state: 'off', items: [] })
+const OFF = (project: string): ProjectQueue => ({ project, max_active_sessions: null, max_usage_pct: null, enabled: false, preset_id: null, state: 'off', items: [] })
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)))
 const show = (n: number | null) => (n === null ? '' : String(n))
 
@@ -37,6 +39,42 @@ function parseLimit(text: string, max: number): number | null | undefined {
 
 /** Off with both limits kept reads plain "autostart off"; off without limits asks for them. */
 const stateText = (q: ProjectQueue) => (!q.enabled && q.state === 'off' && q.max_active_sessions !== null && q.max_usage_pct !== null ? 'autostart off' : STATE_TEXT[q.state])
+
+/** The project's default preset: a select over the presets of that project, plus None. */
+function DefaultPresetSelect({ project, value, disabled, onChange }: { project: string; value: string | null; disabled: boolean; onChange: (presetId: string | null) => void }) {
+  const [presets, setPresets] = useState<PresetView[]>([])
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    listPresets(project)
+      .then((list) => {
+        if (cancelled) return
+        setPresets(list)
+        setLoadedFor(project)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [project])
+  const loaded = loadedFor === project
+  const known = value !== null && presets.some((p) => p.id === value)
+  return (
+    <TextField
+      select
+      size="small"
+      label="Default preset"
+      value={known ? value : ''}
+      disabled={disabled}
+      helperText={loaded && value !== null && !known ? 'Stored preset is not in this project' : 'Started specs use this preset'}
+      sx={{ minWidth: 200 }}
+      onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+    >
+      <MenuItem value="">None</MenuItem>
+      {presets.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+    </TextField>
+  )
+}
 
 export function SpecQueuePanel({ project }: { project: string }) {
   const { data, error, refresh } = usePoll(async () => (await listSpecQueue(project)).find((q) => q.project === project) ?? OFF(project), POLL_MS, [project])
@@ -83,6 +121,9 @@ export function SpecQueuePanel({ project }: { project: string }) {
   /** Flip autostart on or off with the stored limits; unsaved edits in the fields are not sent. */
   const toggle = (enabled: boolean) =>
     guarded(() => putAutostart(project, { max_active_sessions: queue.max_active_sessions, max_usage_pct: queue.max_usage_pct, enabled }))
+  /** Save the project's default preset with the stored limits; '' clears it. */
+  const setPreset = (presetId: string | null) =>
+    guarded(() => putAutostart(project, { max_active_sessions: queue.max_active_sessions, max_usage_pct: queue.max_usage_pct, preset_id: presetId }))
   const confirmRemove = () => {
     const item = removing
     setRemoving(null)
@@ -137,6 +178,7 @@ export function SpecQueuePanel({ project }: { project: string }) {
           onChange={(e) => setUsage(e.target.value)}
         />
         <Button variant="contained" disabled={busy || sessionsValue === undefined || usageValue === undefined} onClick={() => void save()}>Save</Button>
+        <DefaultPresetSelect project={project} value={queue.preset_id} disabled={busy} onChange={(id) => void setPreset(id)} />
         <FormControlLabel
           sx={{ alignSelf: 'center', m: 0 }}
           label="Autostart"

@@ -17,7 +17,6 @@
  *   44 Approvals (agents-taskboard, top-level: the entry leads to /approvals)
  *   45 Backups   (orchestrator, named, versioned S3 backups)
  *   46 Volumes   (orchestrator, project-labelled shared storage)
- *   47 Spec prompt (orchestrator, spec start prompt template)
  *   50 Usage (agents-usage)
  *   55 History (agents-history)
  *   60 Devices (agents-app-connector admin API)
@@ -41,7 +40,6 @@ import { volumesMenu } from '../volumes/menu'
 import { vaultMenu } from '../vault/menu'
 import { mindmapMenu } from '../mindmap/menu'
 import { projectsMenu } from '../projects/menu'
-import { specStartMenu } from '../specstart/menu'
 import { PresetsPage } from '../presets/PresetsPage'
 
 export interface MenuEntry {
@@ -63,7 +61,6 @@ export const BACKEND_MENUS: Record<string, MenuEntry[]> = {
     backupsMenu,
     volumesMenu,
     projectsMenu,
-    specStartMenu,
   ],
   taskboard: [tasksMenu, specsMenu, approvalsMenu],
   webhooks: [webhooksMenu],

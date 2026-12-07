@@ -706,7 +706,7 @@ export interface components {
         /**
          * AutostartPatch
          * @description A superleader's partial change of a project's autostart: omitted keeps the stored value,
-         *     null unsets a limit; at least one of the three.
+         *     null unsets a limit or the default preset; at least one field besides the project.
          */
         AutostartPatch: {
             /** Enabled */
@@ -715,13 +715,15 @@ export interface components {
             max_active_sessions?: number | null;
             /** Max Usage Pct */
             max_usage_pct?: number | null;
+            /** Preset Id */
+            preset_id?: string | null;
             /** Project */
             project: string;
         };
         /**
          * AutostartPut
          * @description Both limit keys are required; null unsets one (autostart stays off until both are set).
-         *     `enabled` omitted keeps the stored value.
+         *     `enabled` and `preset_id` omitted keep the stored value; `preset_id` null clears it.
          */
         AutostartPut: {
             /** Enabled */
@@ -730,6 +732,8 @@ export interface components {
             max_active_sessions: number | null;
             /** Max Usage Pct */
             max_usage_pct: number | null;
+            /** Preset Id */
+            preset_id?: string | null;
         };
         /** AutostartView */
         AutostartView: {
@@ -741,6 +745,8 @@ export interface components {
             max_active_sessions: number | null;
             /** Max Usage Pct */
             max_usage_pct: number | null;
+            /** Preset Id */
+            preset_id: string | null;
             /** Project */
             project: string;
             /** Updated At */
@@ -1098,13 +1104,15 @@ export interface components {
             max_active_sessions: number | null;
             /** Max Usage Pct */
             max_usage_pct: number | null;
+            /** Preset Id */
+            preset_id: string | null;
             /** Project */
             project: string;
             /**
              * State
              * @enum {string}
              */
-            state: "off" | "idle" | "ready" | "at_limit" | "usage_high" | "usage_unknown" | "usage_refused" | "orchestrator_unavailable";
+            state: "off" | "idle" | "ready" | "at_limit" | "usage_high" | "usage_unknown" | "usage_refused" | "orchestrator_unavailable" | "no_preset" | "preset_not_found";
         };
         /**
          * QueueItem

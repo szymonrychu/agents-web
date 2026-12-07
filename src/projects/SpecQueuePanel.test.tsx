@@ -10,6 +10,8 @@ import type { ProjectQueue, QueueItem } from './autostartApi'
 import { SpecQueuePanel } from './SpecQueuePanel'
 import { setViewport } from '../test/viewport'
 
+const presetApi = vi.hoisted(() => ({ listPresets: vi.fn() }))
+vi.mock('../api/client', async (orig) => ({ ...(await orig<typeof import('../api/client')>()), ...presetApi }))
 const api = vi.hoisted(() => ({ listSpecQueue: vi.fn(), moveQueued: vi.fn(), removeQueued: vi.fn(), putAutostart: vi.fn() }))
 vi.mock('./autostartApi', async (orig) => ({ ...(await orig<typeof import('./autostartApi')>()), ...api }))
 
@@ -17,7 +19,7 @@ const item = (id: number, position: number, over: Partial<QueueItem> = {}): Queu
   id, spec: `S-${id}`, title: `Title ${id}`, position, ordinal: id, hold_reason: null, created_at: new Date(Date.now() - 3 * 3600_000).toISOString(), ...over,
 })
 const queue = (over: Partial<ProjectQueue> = {}): ProjectQueue => ({
-  project: 'alpha', max_active_sessions: 2, max_usage_pct: 80, enabled: true, state: 'ready', items: [item(11, 1), item(12, 2), item(13, 3)], ...over,
+  project: 'alpha', max_active_sessions: 2, max_usage_pct: 80, enabled: true, preset_id: 'p1', state: 'ready', items: [item(11, 1), item(12, 2), item(13, 3)], ...over,
 })
 const mount = () => render(<MemoryRouter><ThemeProvider theme={theme}><SpecQueuePanel project="alpha" /></ThemeProvider></MemoryRouter>)
 const rows = () => within(screen.getByRole('table', { name: 'Spec queue' })).getAllByRole('row').slice(1)
@@ -25,6 +27,7 @@ const rows = () => within(screen.getByRole('table', { name: 'Spec queue' })).get
 beforeEach(() => {
   setViewport(1440)
   for (const f of Object.values(api)) f.mockReset()
+  presetApi.listPresets.mockResolvedValue([{ id: 'p1', name: 'Specs A' }, { id: 'p2', name: 'Specs B' }])
   api.listSpecQueue.mockResolvedValue([queue()])
   api.moveQueued.mockResolvedValue(queue())
   api.removeQueued.mockResolvedValue(undefined)
@@ -79,6 +82,44 @@ describe('SpecQueuePanel', () => {
     mount()
     await userEvent.click(await screen.findByRole('switch', { name: 'Autostart' }))
     await waitFor(() => expect(api.putAutostart).toHaveBeenCalledWith('alpha', { max_active_sessions: 2, max_usage_pct: 80, enabled: true }))
+  })
+
+  test('default preset select lists the project presets and saves the pick, None clears it', async () => {
+    mount()
+    const select = await screen.findByRole('combobox', { name: 'Default preset' })
+    expect(presetApi.listPresets).toHaveBeenCalledWith('alpha')
+    await waitFor(() => expect(select.textContent).toBe('Specs A'))
+    await userEvent.click(select)
+    await userEvent.click(await screen.findByRole('option', { name: 'Specs B' }))
+    await waitFor(() => expect(api.putAutostart).toHaveBeenCalledWith('alpha', { max_active_sessions: 2, max_usage_pct: 80, preset_id: 'p2' }))
+    await userEvent.click(select)
+    await userEvent.click(await screen.findByRole('option', { name: 'None' }))
+    await waitFor(() => expect(api.putAutostart).toHaveBeenLastCalledWith('alpha', { max_active_sessions: 2, max_usage_pct: 80, preset_id: null }))
+  })
+
+  test('the foreign-preset warning shows only after a successful load, not while loading or on error', async () => {
+    let release: (list: { id: string; name: string }[]) => void = () => {}
+    presetApi.listPresets.mockReturnValue(new Promise((resolve) => { release = resolve }))
+    const { unmount } = mount()
+    await screen.findByRole('combobox', { name: 'Default preset' })
+    expect(screen.queryByText('Stored preset is not in this project')).toBeNull()
+    release([{ id: 'other', name: 'Other' }])
+    expect(await screen.findByText('Stored preset is not in this project')).toBeTruthy()
+    unmount()
+    presetApi.listPresets.mockRejectedValue(new Error('boom'))
+    mount()
+    expect(await screen.findByText('Started specs use this preset')).toBeTruthy()
+    await waitFor(() => expect(presetApi.listPresets).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('Stored preset is not in this project')).toBeNull()
+  })
+
+  test.each([
+    ['no_preset', 'no default preset - pick one'],
+    ['preset_not_found', 'default preset not found - pick another'],
+  ] as const)('shows the %s hold reason', async (state, text) => {
+    api.listSpecQueue.mockResolvedValue([queue({ state, preset_id: null })])
+    mount()
+    expect(await screen.findByText(text)).toBeTruthy()
   })
 
   test('shows usage unknown', async () => {

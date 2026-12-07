@@ -875,7 +875,8 @@ export interface paths {
         delete: operations["admin_schedule_delete_schedules_schedule_id"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** PATCH schedule /schedules/{schedule_id} */
+        patch: operations["admin_schedule_patch_schedules_schedule_id"];
         trace?: never;
     };
     "/agent/v1/admin/schedules/schedules/{schedule_id}/run": {
@@ -3463,31 +3464,6 @@ export interface paths {
          */
         get: operations["list_terminals_api_v1_sessions__session_id__terminals_get"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/spec-start-template": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Spec Start Template
-         * @description The template the spec start prompt renders from: the override, else the default.
-         */
-        get: operations["get_spec_start_template_api_v1_settings_spec_start_template_get"];
-        /**
-         * Put Spec Start Template
-         * @description Save the override; an empty template restores the default. A template that does not
-         *     render against the sample context is refused (422).
-         */
-        put: operations["put_spec_start_template_api_v1_settings_spec_start_template_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6128,6 +6104,8 @@ export interface components {
             runaway?: components["schemas"]["RunawayLimits"] | null;
             /** Session Messaging */
             session_messaging?: boolean | null;
+            /** Spec Start Prompt */
+            spec_start_prompt?: string | null;
             /** Start Prompt */
             start_prompt?: string | null;
             /**
@@ -6221,6 +6199,8 @@ export interface components {
             runaway?: components["schemas"]["RunawayLimits"] | null;
             /** Session Messaging */
             session_messaging?: boolean | null;
+            /** Spec Start Prompt */
+            spec_start_prompt?: string | null;
             /** Start Prompt */
             start_prompt?: string | null;
             /**
@@ -6464,25 +6444,6 @@ export interface components {
             message_id: number;
             /** Spec Key */
             spec_key: string;
-        };
-        /** SpecStartTemplateIn */
-        SpecStartTemplateIn: {
-            /** Template */
-            template: string;
-        };
-        /** SpecStartTemplateView */
-        SpecStartTemplateView: {
-            /** Default */
-            default: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "database" | "default";
-            /** Template */
-            template: string;
-            /** Updated At */
-            updated_at: string | null;
         };
         /** StopOut */
         StopOut: {
@@ -9384,6 +9345,36 @@ export interface operations {
             };
         };
     };
+    admin_schedule_patch_schedules_schedule_id: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-orch-session"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_schedule_post_schedules_schedule_id_run: {
         parameters: {
             query?: never;
@@ -11565,7 +11556,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description links_only: a message into the owner DM holds more than lab page links and one short neutral sentence (S-252), or an upstream validation error */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -16579,59 +16570,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalList"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_spec_start_template_api_v1_settings_spec_start_template_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpecStartTemplateView"];
-                };
-            };
-        };
-    };
-    put_spec_start_template_api_v1_settings_spec_start_template_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SpecStartTemplateIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpecStartTemplateView"];
                 };
             };
             /** @description Validation Error */
