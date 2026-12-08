@@ -66,11 +66,10 @@ export function CreateTaskDialog({ open, onClose, onCreated }: CreateTaskDialogP
     return () => { live = false }
   }, [project, open])
 
-  const needsSpec = kind === 'task'
   const create = async () => {
     setError(null)
     try {
-      onCreated(await createTask({ title: title.trim(), body, kind, labels, project, ...(needsSpec ? { spec } : {}), client_key: clientKey }))
+      onCreated(await createTask({ title: title.trim(), body, kind, labels, project, spec, client_key: clientKey }))
     } catch (e) {
       setError(e instanceof Error ? e : new Error(String(e)))
     }
@@ -89,16 +88,14 @@ export function CreateTaskDialog({ open, onClose, onCreated }: CreateTaskDialogP
         <TextField size="small" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
         <TextField size="small" label="Description" multiline minRows={3} value={body} onChange={(e) => setBody(e.target.value)} />
         <ProjectField value={project} onChange={(p) => { setProject(p); setSpec('') }} />
-        {needsSpec ? (
-          <TextField select required size="small" label="Spec" value={spec} onChange={(e) => setSpec(e.target.value)} helperText={specsLoading ? 'Loading specs' : specs.length === 0 && !specsError ? 'no specs in this project: create one first' : 'A task belongs to a spec of the project'} fullWidth>
-            {specs.map((s) => <MenuItem key={s.key} value={s.key}>{`${s.key} ${s.title}`}</MenuItem>)}
-          </TextField>
-        ) : null}
+        <TextField select required size="small" label="Spec" value={spec} onChange={(e) => setSpec(e.target.value)} helperText={specsLoading ? 'Loading specs' : specs.length === 0 && !specsError ? 'no specs in this project: create one first' : 'Every task and idea belongs to a spec of the project'} fullWidth>
+          {specs.map((s) => <MenuItem key={s.key} value={s.key}>{`${s.key} ${s.title}`}</MenuItem>)}
+        </TextField>
         <LabelEditor value={labels} onChange={setLabels} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={title.trim() === '' || (needsSpec && spec === '')} onClick={() => void create()}>Create</Button>
+        <Button variant="contained" disabled={title.trim() === '' || spec === ''} onClick={() => void create()}>Create</Button>
       </DialogActions>
     </Dialog>
   )

@@ -159,17 +159,17 @@ describe('tasks list', () => {
     expect(create.disabled).toBe(false)
   })
 
-  test('an idea is created without a spec', async () => {
+  test('an idea is created with a spec', async () => {
     api.createTask.mockResolvedValue(task({ key: 'T-8' }))
     mountTasks('/tasks')
     await screen.findByText('First task')
     await userEvent.click(screen.getByRole('button', { name: 'New' }))
     await userEvent.click(screen.getByRole('button', { name: 'Idea' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Maybe')
+    await pickSpec()
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(api.createTask).toHaveBeenCalled())
-    expect(api.createTask.mock.calls[0][0]).toMatchObject({ kind: 'idea' })
-    expect(api.createTask.mock.calls[0][0]).not.toHaveProperty('spec')
+    expect(api.createTask.mock.calls[0][0]).toMatchObject({ kind: 'idea', spec: expect.any(String) })
   })
 
   test('a spec_required error from the server is shown', async () => {
