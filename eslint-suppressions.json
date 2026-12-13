@@ -22,11 +22,6 @@
       "count": 1
     }
   },
-  "src/api/mindmap-schema.d.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/api/schedules-schema.d.ts": {
     "max-lines": {
       "count": 1
@@ -286,37 +281,6 @@
     }
   },
   "src/matrix/RulesPanel.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/mindmap/GraphView.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/mindmap/MindmapsPage.test.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/mindmap/MindmapsPage.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/mindmap/NodePanel.test.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/mindmap/NodePanel.tsx": {
     "complexity": {
       "count": 1
     },

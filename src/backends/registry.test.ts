@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { mindmapMenu } from '../mindmap/menu'
 import type { RuntimeConfig } from '../config/backends'
 import { settingsPath } from './paths'
 import { BACKEND_MENUS, menuEntries, type MenuEntry } from './registry'
@@ -14,8 +13,8 @@ afterEach(() => {
 })
 
 describe('menuEntries', () => {
-  const ALL = config('orchestrator', 'taskboard', 'webhooks', 'schedules', 'matrix', 'devices', 'usage', 'history', 'vault', 'mindmap')
-  const TOP_LEVEL = ['sessions', 'tasks', 'specs', 'approvals', 'mindmaps']
+  const ALL = config('orchestrator', 'taskboard', 'webhooks', 'schedules', 'matrix', 'devices', 'usage', 'history', 'vault')
+  const TOP_LEVEL = ['sessions', 'tasks', 'specs', 'approvals']
 
   test.each(TOP_LEVEL)('%s is top-level: the entry leads to its own routes, no settings page', (id) => {
     const e = menuEntries(ALL).find((m) => m.id === id)
@@ -144,22 +143,6 @@ describe('menuEntries', () => {
   test('specs entry sits after tasks and only with the taskboard backend', () => {
     expect(menuEntries(config('taskboard')).map((e) => [e.id, e.order])).toEqual([['tasks', 38], ['specs', 39], ['approvals', 44]])
     expect(menuEntries(config('orchestrator')).map((e) => e.id)).not.toContain('specs')
-  })
-})
-
-describe('mindmap menu', () => {
-  test('is listed only when the mindmap backend is configured, in the free slot 41', () => {
-    expect(menuEntries(config('orchestrator')).map((e) => e.id)).not.toContain('mindmaps')
-    const withMap = menuEntries(config('orchestrator', 'mindmap'))
-    expect(withMap.find((e) => e.id === 'mindmaps')).toMatchObject({ label: 'Mindmaps', order: 41, backend: 'mindmap' })
-    const ids = withMap.map((e) => e.id)
-    expect(ids.indexOf('presets')).toBeLessThan(ids.indexOf('mindmaps'))
-    expect(ids.indexOf('mindmaps')).toBeLessThan(ids.indexOf('proposals'))
-  })
-
-  test('the slot is unique across every registered entry', () => {
-    const orders = Object.values(BACKEND_MENUS).flat().map((e) => e.order)
-    expect(orders.filter((o) => o === mindmapMenu.order)).toHaveLength(1)
   })
 })
 

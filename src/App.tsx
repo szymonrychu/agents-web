@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { useMemo } from 'react'
 import Box from '@mui/material/Box'
 import { Navigate, Outlet, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router'
 import { SessionExpiredBanner } from './api/SessionExpiredBanner'
@@ -21,9 +21,6 @@ import { ApprovalsRoute } from './approvals/routes'
 import { safeArea } from './layout/safeArea'
 import { useVisualViewport } from './layout/useVisualViewport'
 import { useAttention } from './attention/useAttention'
-
-// The graph libraries load only when the page is opened.
-const MindmapsRoute = lazy(() => import('./mindmap/routes'))
 
 export const APP_NAME = 'Agent Orchestrator';
 
@@ -103,7 +100,6 @@ export default function App() {
           <Route path="specs/*" element={<SpecsRoute />} />
           <Route path="approvals/*" element={<ApprovalsRoute />} />
           <Route path="settings/:section/*" element={<SettingsRoute />} />
-          <Route path="mindmaps/*" element={<Suspense fallback={null}><MindmapsRoute /></Suspense>} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
