@@ -1,7 +1,7 @@
 /**
  * Backend registry (design D3): settings-menu entries per backend id.
  * An entry is listed only when its backend is in the runtime config. Its `path` is where the menu leads:
- * a settings page lives at `/settings/<id>` (settingsPath); sessions, tasks, specs, approvals and mindmaps are top-level.
+ * a settings page lives at `/settings/<id>` (settingsPath); sessions, tasks, specs, approvals are top-level.
  *
  * Reserved `order` slots (lower sorts first):
  *   10 Sessions  (configuration-improvements)
@@ -11,7 +11,6 @@
  *   38 Tasks     (agents-taskboard, top-level: the entry leads to /tasks)
  *   39 Specs     (agents-taskboard, top-level: the entry leads to /specs)
  *   40 Presets   (orchestrator, registered below)
- *   41 Mindmaps (agents-mindmap, top-level: the entry leads to /mindmaps)
  *   42 Proposals (orchestrator, preset change proposals)
  *   43 Vault     (agents-vault, secret env entries)
  *   44 Approvals (agents-taskboard, top-level: the entry leads to /approvals)
@@ -38,7 +37,6 @@ import { approvalsMenu } from '../approvals/menu'
 import { proposalsMenu } from '../proposals/menu'
 import { volumesMenu } from '../volumes/menu'
 import { vaultMenu } from '../vault/menu'
-import { mindmapMenu } from '../mindmap/menu'
 import { projectsMenu } from '../projects/menu'
 import { PresetsPage } from '../presets/PresetsPage'
 
@@ -70,7 +68,6 @@ export const BACKEND_MENUS: Record<string, MenuEntry[]> = {
   usage: [usageMenu],
   history: [historyMenu],
   vault: [vaultMenu],
-  mindmap: [mindmapMenu],
 }
 
 export function menuEntries(config: RuntimeConfig): MenuEntry[] {

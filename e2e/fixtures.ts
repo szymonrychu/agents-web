@@ -29,7 +29,6 @@ export const BASES = {
   history: '/history/v1',
   devices: '/app/admin/v1',
   vault: '/vault/v1',
-  mindmap: '/mindmap/api/v1',
 } as const
 
 export interface Fixture {

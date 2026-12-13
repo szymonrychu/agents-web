@@ -1,3 +1,7 @@
+## 2026-12-13 (S-369 T-1554, mindmap UI dropped)
+
+- Removed the Mindmaps page (src/mindmap), the task Mind map panel, the `mindmap` backend (registry, menu slot 41, openapi/mindmap.json, sync-api entry, gen:api/check:api steps) and `Meta.mindmap`/`/agent/v1/mindmap` from the vendored orchestrator spec, consistent with agents-orchestrator PR 259. Why: S-369 moves research mind maps to any-rag; agents use the any-rag UI, so no mind map page here. No shim. Merge only in the S-369 cutover.
+
 ## 2026-11-16 (preset-parity, T-489 / T-503)
 
 - Preset form save merges the edited fields into the original preset spec (unmodelled keys are kept). Why: saving from the form rebuilt the spec from modelled fields only, so `runaway` and `managed_settings` set elsewhere were silently lost on every edit.

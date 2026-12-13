@@ -8,7 +8,6 @@ import { ApiError } from '../api/client'
 import { ApprovalPage } from '../approvals/ApprovalPage'
 import type { Approval } from '../approvals/api'
 import { PageHeader } from '../layout/PageHeader'
-import { RefLink } from '../mindmap/RefLink'
 import { SpecProgressPanel } from '../progress/SpecProgressPanel'
 import type { SpecProgress } from '../progress/specProgress'
 import { DecisionCard } from '../tasks/DecisionCard'
@@ -47,7 +46,6 @@ const SITES: [string, ReactElement, string | RegExp, string][] = [
   ['approval page task', <ApprovalPage id={4} />, 'Task two', '/tasks/T-2'],
   ['task not found Back', <TaskDetail taskKey="T-9" />, 'Back to tasks', '/tasks'],
   ['superseded decision', <DecisionCard taskKey="T-1" decision={decision({ status: 'withdrawn', superseded_by: 6, superseded_by_task_key: 'T-5' })} onChanged={() => {}} />, 'Superseded by decision #6', '/tasks/T-5'],
-  ['mind map reference', <RefLink refKey="S-2" />, 'S-2', '/specs/S-2'],
   ['page header Back', <PageHeader title="Specs" backTo="/" />, 'Back', '/'],
 ]
 
